@@ -163,6 +163,10 @@ claude mcp add --transport http hopbu http://<host>/api/mcp \
   --header "Authorization: Bearer $MCP_TOKEN"
 ```
 
+Full walkthrough for Claude Desktop (including how to enable the
+endpoint on GitHub environments and sanity-check it): see
+[`docs/mcp-claude-desktop.md`](docs/mcp-claude-desktop.md).
+
 Code: `internal/mcp` (protocol, stdlib only), `internal/mcp/hopbu` (tools),
 `cmd/api/mcp.go` (wiring).
 
