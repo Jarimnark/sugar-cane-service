@@ -109,3 +109,21 @@ func (r *repo) UpdateDevForOwner(ctx context.Context, ownerID pgtype.UUID, dev p
 		Dev:     dev,
 	})
 }
+
+func (r *repo) UpsertPlayStyles(ctx context.Context, gameID pgtype.UUID, playStyleIDs []pgtype.UUID) error {
+	q := r.queries(ctx)
+	if err := q.DeleteGamePlayStyles(ctx, gameID); err != nil {
+		return err
+	}
+	if len(playStyleIDs) == 0 {
+		return nil
+	}
+	return q.InsertGamePlayStyles(ctx, sqlcgen.InsertGamePlayStylesParams{
+		GameID:  gameID,
+		Column2: playStyleIDs,
+	})
+}
+
+func (r *repo) GetPlayStyles(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGamePlayStylesRow, error) {
+	return r.queries(ctx).GetGamePlayStyles(ctx, gameID)
+}

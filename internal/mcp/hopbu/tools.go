@@ -127,9 +127,10 @@ func Tools(d Deps) []mcp.Tool {
 // saveArgs is CreateOrUpdateGameRequest plus MCP conveniences.
 type saveArgs struct {
 	gamedto.CreateOrUpdateGameRequest
-	Publish   bool     `json:"publish"`
-	Genres    []string `json:"genres"`
-	Platforms []string `json:"platforms"`
+	Publish    bool     `json:"publish"`
+	Genres     []string `json:"genres"`
+	Platforms  []string `json:"platforms"`
+	PlayStyles []string `json:"play_styles"`
 }
 
 func saveGame(ctx context.Context, d Deps, raw json.RawMessage) (any, error) {
@@ -160,7 +161,7 @@ func saveGame(ctx context.Context, d Deps, raw json.RawMessage) (any, error) {
 		req.Slug = Slugify(req.Name)
 	}
 
-	if len(a.Genres) > 0 || len(a.Platforms) > 0 {
+	if len(a.Genres) > 0 || len(a.Platforms) > 0 || len(a.PlayStyles) > 0 {
 		opts, err := d.Games.Options(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("load options: %w", err)
@@ -178,6 +179,13 @@ func saveGame(ctx context.Context, d Deps, raw json.RawMessage) (any, error) {
 				return nil, err
 			}
 			req.PlatformIDs = ids
+		}
+		if len(a.PlayStyles) > 0 {
+			ids, err := resolveOptions(a.PlayStyles, opts.PlayStyles, "play style")
+			if err != nil {
+				return nil, err
+			}
+			req.PlayStyleIDs = ids
 		}
 	}
 
@@ -251,7 +259,6 @@ func toRequest(g gamedto.GameResponse) gamedto.CreateOrUpdateGameRequest {
 		LinkIos:     g.LinkIos,
 		Bg:          g.Bg,
 		Banner:      g.Banner,
-		PlayStyle:   g.PlayStyle,
 		Players:     g.Players,
 		Tags:        g.Tags,
 		VideoLinks:  g.VideoLinks,
@@ -262,6 +269,9 @@ func toRequest(g gamedto.GameResponse) gamedto.CreateOrUpdateGameRequest {
 	}
 	for _, o := range g.Platforms {
 		req.PlatformIDs = append(req.PlatformIDs, o.ID)
+	}
+	for _, o := range g.PlayStyles {
+		req.PlayStyleIDs = append(req.PlayStyleIDs, o.ID)
 	}
 	return req
 }
@@ -363,15 +373,12 @@ func saveGameSchema() map[string]any {
 		"banner":       prop("string", "Banner image URL (16:9) from upload_image_from_url."),
 		"screenshots":  stringArray("Screenshot URLs from upload_image_from_url (up to 6). Replaces the whole list."),
 		"video_links":  stringArray("YouTube or Google Drive trailer links (up to 3). Replaces the whole list."),
-		"genres":       stringArray("1-3 genre names or slugs, e.g. [\"MMORPG\", \"Adventure\"]. See list_options."),
-		"platforms":    stringArray("Platform names or slugs, e.g. [\"Web game\", \"Mobile game\", \"PC game\"]."),
-		"genre_ids":    stringArray("Genre ids instead of names."),
-		"platform_ids": stringArray("Platform ids instead of names."),
-		"play_style": map[string]any{
-			"type":        "string",
-			"enum":        []string{"casual", "co-op", "pvp", "pve", "story-driven", "fast-reflex", "brain"},
-			"description": "One play style.",
-		},
+		"genres":          stringArray("1-3 genre names or slugs, e.g. [\"MMORPG\", \"Adventure\"]. See list_options."),
+		"platforms":       stringArray("Platform names or slugs, e.g. [\"Web game\", \"Mobile game\", \"PC game\"]."),
+		"play_styles":     stringArray("1-3 play style names or slugs, e.g. [\"Casual\", \"Co-op\"]. One of casual, co-op, pvp, pve, story-driven, fast-reflex, brain."),
+		"genre_ids":       stringArray("Genre ids instead of names."),
+		"platform_ids":    stringArray("Platform ids instead of names."),
+		"play_style_ids":  stringArray("Play style ids instead of names."),
 		"players": map[string]any{
 			"type":        "string",
 			"enum":        []string{"single-player", "local-2p", "online-multiplayer"},

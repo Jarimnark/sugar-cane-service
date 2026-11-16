@@ -41,14 +41,14 @@ type CreateOrUpdateGameRequest struct {
 	LinkAndroid string   `json:"link_android" validate:"omitempty,url"`
 	LinkIos     string   `json:"link_ios"     validate:"omitempty,url"`
 	Bg          string   `json:"bg"           validate:"omitempty,len=7"`
-	Banner      string   `json:"banner"       validate:"omitempty,url"`
-	PlayStyle   string   `json:"play_style"   validate:"omitempty,oneof=casual co-op pvp pve story-driven fast-reflex brain"`
-	Players     string   `json:"players"      validate:"omitempty,oneof=single-player local-2p online-multiplayer"`
-	Tags        []string `json:"tags"`
-	GenreIDs    []string `json:"genre_ids"`
-	PlatformIDs []string `json:"platform_ids"`
-	VideoLinks  []string `json:"video_links"`
-	Screenshots []string `json:"screenshots"`
+	Banner       string   `json:"banner"         validate:"omitempty,url"`
+	Players      string   `json:"players"        validate:"omitempty,oneof=single-player local-2p online-multiplayer"`
+	Tags         []string `json:"tags"`
+	GenreIDs     []string `json:"genre_ids"`
+	PlatformIDs  []string `json:"platform_ids"`
+	PlayStyleIDs []string `json:"play_style_ids" validate:"omitempty,max=3,dive,uuid"`
+	VideoLinks   []string `json:"video_links"`
+	Screenshots  []string `json:"screenshots"`
 }
 
 type GameResponse struct {
@@ -64,8 +64,7 @@ type GameResponse struct {
 	LinkIos        string       `json:"link_ios,omitempty"`
 	Bg             string       `json:"bg,omitempty"`
 	Banner         string       `json:"banner,omitempty"`
-	PlayStyle      string       `json:"play_style,omitempty"`
-	PlayStyleLabel string       `json:"play_style_label,omitempty"`
+	PlayStyles     []OptionItem `json:"play_styles,omitempty"`
 	Players        string       `json:"players"`
 	Tags           []string     `json:"tags"`
 	Status         string       `json:"status"`

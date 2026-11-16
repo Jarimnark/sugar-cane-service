@@ -12,9 +12,9 @@ import (
 )
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url, play_style)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style
+INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url
 `
 
 type CreateGameParams struct {
@@ -30,7 +30,6 @@ type CreateGameParams struct {
 	VideoLinks  []string    `json:"video_links"`
 	Screenshots []string    `json:"screenshots"`
 	BannerUrl   pgtype.Text `json:"banner_url"`
-	PlayStyle   pgtype.Text `json:"play_style"`
 }
 
 func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, error) {
@@ -47,7 +46,6 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		arg.VideoLinks,
 		arg.Screenshots,
 		arg.BannerUrl,
-		arg.PlayStyle,
 	)
 	var i Game
 	err := row.Scan(
@@ -74,7 +72,6 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.VideoLinks,
 		&i.Screenshots,
 		&i.BannerUrl,
-		&i.PlayStyle,
 	)
 	return i, err
 }
@@ -111,8 +108,17 @@ func (q *Queries) DeleteGamePlatforms(ctx context.Context, gameID pgtype.UUID) e
 	return err
 }
 
+const deleteGamePlayStyles = `-- name: DeleteGamePlayStyles :exec
+DELETE FROM game_play_styles WHERE game_id = $1
+`
+
+func (q *Queries) DeleteGamePlayStyles(ctx context.Context, gameID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteGamePlayStyles, gameID)
+	return err
+}
+
 const getGameByID = `-- name: GetGameByID :one
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE id = $1
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE id = $1
 `
 
 func (q *Queries) GetGameByID(ctx context.Context, id pgtype.UUID) (Game, error) {
@@ -142,13 +148,12 @@ func (q *Queries) GetGameByID(ctx context.Context, id pgtype.UUID) (Game, error)
 		&i.VideoLinks,
 		&i.Screenshots,
 		&i.BannerUrl,
-		&i.PlayStyle,
 	)
 	return i, err
 }
 
 const getGameBySlug = `-- name: GetGameBySlug :one
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE slug = $1
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE slug = $1
 `
 
 func (q *Queries) GetGameBySlug(ctx context.Context, slug string) (Game, error) {
@@ -178,7 +183,6 @@ func (q *Queries) GetGameBySlug(ctx context.Context, slug string) (Game, error) 
 		&i.VideoLinks,
 		&i.Screenshots,
 		&i.BannerUrl,
-		&i.PlayStyle,
 	)
 	return i, err
 }
@@ -247,6 +251,39 @@ func (q *Queries) GetGamePlatforms(ctx context.Context, gameID pgtype.UUID) ([]G
 	return items, nil
 }
 
+const getGamePlayStyles = `-- name: GetGamePlayStyles :many
+SELECT ps.id, ps.name, ps.slug FROM play_styles ps
+JOIN game_play_styles gps ON gps.play_style_id = ps.id
+WHERE gps.game_id = $1
+ORDER BY ps.sort
+`
+
+type GetGamePlayStylesRow struct {
+	ID   pgtype.UUID `json:"id"`
+	Name string      `json:"name"`
+	Slug string      `json:"slug"`
+}
+
+func (q *Queries) GetGamePlayStyles(ctx context.Context, gameID pgtype.UUID) ([]GetGamePlayStylesRow, error) {
+	rows, err := q.db.Query(ctx, getGamePlayStyles, gameID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetGamePlayStylesRow
+	for rows.Next() {
+		var i GetGamePlayStylesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Slug); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertGameGenres = `-- name: InsertGameGenres :exec
 INSERT INTO game_genres (game_id, genre_id)
 SELECT $1, unnest($2::uuid[])
@@ -277,8 +314,23 @@ func (q *Queries) InsertGamePlatforms(ctx context.Context, arg InsertGamePlatfor
 	return err
 }
 
+const insertGamePlayStyles = `-- name: InsertGamePlayStyles :exec
+INSERT INTO game_play_styles (game_id, play_style_id)
+SELECT $1, unnest($2::uuid[])
+`
+
+type InsertGamePlayStylesParams struct {
+	GameID  pgtype.UUID   `json:"game_id"`
+	Column2 []pgtype.UUID `json:"column_2"`
+}
+
+func (q *Queries) InsertGamePlayStyles(ctx context.Context, arg InsertGamePlayStylesParams) error {
+	_, err := q.db.Exec(ctx, insertGamePlayStyles, arg.GameID, arg.Column2)
+	return err
+}
+
 const listGamesByOwner = `-- name: ListGamesByOwner :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE owner_id = $1 ORDER BY created_at DESC
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE owner_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error) {
@@ -314,7 +366,6 @@ func (q *Queries) ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -327,7 +378,7 @@ func (q *Queries) ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]
 }
 
 const listPublishedGames = `-- name: ListPublishedGames :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE status = 'published' ORDER BY created_at DESC
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY created_at DESC
 `
 
 func (q *Queries) ListPublishedGames(ctx context.Context) ([]Game, error) {
@@ -363,7 +414,6 @@ func (q *Queries) ListPublishedGames(ctx context.Context) ([]Game, error) {
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -378,7 +428,7 @@ func (q *Queries) ListPublishedGames(ctx context.Context) ([]Game, error) {
 const publishGame = `-- name: PublishGame :one
 UPDATE games SET status = 'published', updated_at = NOW()
 WHERE id = $1 AND owner_id = $2
-RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style
+RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url
 `
 
 type PublishGameParams struct {
@@ -413,7 +463,6 @@ func (q *Queries) PublishGame(ctx context.Context, arg PublishGameParams) (Game,
 		&i.VideoLinks,
 		&i.Screenshots,
 		&i.BannerUrl,
-		&i.PlayStyle,
 	)
 	return i, err
 }
@@ -432,11 +481,10 @@ SET name         = $2,
     video_links  = $11,
     screenshots  = $12,
     banner_url   = $13,
-    play_style   = $14,
-    dev          = $15,
+    dev          = $14,
     updated_at   = NOW()
-WHERE id = $1 AND owner_id = $16
-RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style
+WHERE id = $1 AND owner_id = $15
+RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url
 `
 
 type UpdateGameParams struct {
@@ -453,7 +501,6 @@ type UpdateGameParams struct {
 	VideoLinks  []string    `json:"video_links"`
 	Screenshots []string    `json:"screenshots"`
 	BannerUrl   pgtype.Text `json:"banner_url"`
-	PlayStyle   pgtype.Text `json:"play_style"`
 	Dev         pgtype.Text `json:"dev"`
 	OwnerID     pgtype.UUID `json:"owner_id"`
 }
@@ -473,7 +520,6 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		arg.VideoLinks,
 		arg.Screenshots,
 		arg.BannerUrl,
-		arg.PlayStyle,
 		arg.Dev,
 		arg.OwnerID,
 	)
@@ -502,7 +548,6 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		&i.VideoLinks,
 		&i.Screenshots,
 		&i.BannerUrl,
-		&i.PlayStyle,
 	)
 	return i, err
 }

@@ -83,6 +83,14 @@ func (m *mockGameRepo) UpdateDevForOwner(_ context.Context, _ pgtype.UUID, _ pgt
 	return nil
 }
 
+func (m *mockGameRepo) UpsertPlayStyles(_ context.Context, _ pgtype.UUID, _ []pgtype.UUID) error {
+	return nil
+}
+
+func (m *mockGameRepo) GetPlayStyles(_ context.Context, _ pgtype.UUID) ([]sqlcgen.GetGamePlayStylesRow, error) {
+	return nil, nil
+}
+
 // --- mock sessionrepo ---
 
 type mockSessionRepo struct{}

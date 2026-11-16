@@ -9,16 +9,6 @@ import (
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
 )
 
-var playStyleLabels = map[string]string{
-	"casual":       "Casual",
-	"co-op":        "Co-op",
-	"pvp":          "PvP",
-	"pve":          "PvE",
-	"story-driven": "Story-Driven",
-	"fast-reflex":  "Fast Reflex",
-	"brain":        "Brain",
-}
-
 func descriptionText(raw []byte) string {
 	var s string
 	if err := json.Unmarshal(raw, &s); err != nil {
@@ -45,7 +35,6 @@ func ToResponse(g sqlcgen.Game) gamedto.GameResponse {
 		Description: descriptionText(g.Description),
 		Bg:          textOrEmpty(g.Bg),
 		Banner:      textOrEmpty(g.BannerUrl),
-		PlayStyle:   textOrEmpty(g.PlayStyle),
 		Players:     textOrEmpty(g.Players),
 		Tags:        g.Tags,
 		Status:      g.Status,
@@ -54,9 +43,6 @@ func ToResponse(g sqlcgen.Game) gamedto.GameResponse {
 		CreatedAt:   g.CreatedAt.Time,
 		VideoLinks:  g.VideoLinks,
 		Screenshots: g.Screenshots,
-	}
-	if g.PlayStyle.Valid {
-		r.PlayStyleLabel = playStyleLabels[g.PlayStyle.String]
 	}
 	if g.LinkWeb.Valid {
 		r.LinkWeb = g.LinkWeb.String
@@ -73,13 +59,21 @@ func ToResponse(g sqlcgen.Game) gamedto.GameResponse {
 	return r
 }
 
-func ToResponseWithDetails(g sqlcgen.Game, genres []sqlcgen.GetGameGenresRow, platforms []sqlcgen.GetGamePlatformsRow) gamedto.GameResponse {
+func ToResponseWithDetails(
+	g sqlcgen.Game,
+	genres []sqlcgen.GetGameGenresRow,
+	platforms []sqlcgen.GetGamePlatformsRow,
+	playStyles []sqlcgen.GetGamePlayStylesRow,
+) gamedto.GameResponse {
 	r := ToResponse(g)
 	for _, genre := range genres {
 		r.Genres = append(r.Genres, gamedto.OptionItem{ID: genre.ID.String(), Name: genre.Name, Slug: genre.Slug})
 	}
 	for _, platform := range platforms {
 		r.Platforms = append(r.Platforms, gamedto.OptionItem{ID: platform.ID.String(), Name: platform.Name, Slug: platform.Slug})
+	}
+	for _, ps := range playStyles {
+		r.PlayStyles = append(r.PlayStyles, gamedto.OptionItem{ID: ps.ID.String(), Name: ps.Name, Slug: ps.Slug})
 	}
 	return r
 }

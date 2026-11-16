@@ -40,7 +40,6 @@ type Game struct {
 	VideoLinks  []string           `json:"video_links"`
 	Screenshots []string           `json:"screenshots"`
 	BannerUrl   pgtype.Text        `json:"banner_url"`
-	PlayStyle   pgtype.Text        `json:"play_style"`
 }
 
 type GameComment struct {
@@ -68,6 +67,11 @@ type GameLike struct {
 type GamePlatform struct {
 	GameID     pgtype.UUID `json:"game_id"`
 	PlatformID pgtype.UUID `json:"platform_id"`
+}
+
+type GamePlayStyle struct {
+	GameID      pgtype.UUID `json:"game_id"`
+	PlayStyleID pgtype.UUID `json:"play_style_id"`
 }
 
 type Genre struct {

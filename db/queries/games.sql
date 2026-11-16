@@ -1,6 +1,6 @@
 -- name: CreateGame :one
-INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url, play_style)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: GetGameByID :one
@@ -29,10 +29,9 @@ SET name         = $2,
     video_links  = $11,
     screenshots  = $12,
     banner_url   = $13,
-    play_style   = $14,
-    dev          = $15,
+    dev          = $14,
     updated_at   = NOW()
-WHERE id = $1 AND owner_id = $16
+WHERE id = $1 AND owner_id = $15
 RETURNING *;
 
 -- name: PublishGame :one
@@ -70,3 +69,16 @@ WHERE gg.game_id = $1;
 SELECT p.id, p.name, p.slug FROM platforms p
 JOIN game_platforms gp ON gp.platform_id = p.id
 WHERE gp.game_id = $1;
+
+-- name: DeleteGamePlayStyles :exec
+DELETE FROM game_play_styles WHERE game_id = $1;
+
+-- name: InsertGamePlayStyles :exec
+INSERT INTO game_play_styles (game_id, play_style_id)
+SELECT $1, unnest($2::uuid[]);
+
+-- name: GetGamePlayStyles :many
+SELECT ps.id, ps.name, ps.slug FROM play_styles ps
+JOIN game_play_styles gps ON gps.play_style_id = ps.id
+WHERE gps.game_id = $1
+ORDER BY ps.sort;

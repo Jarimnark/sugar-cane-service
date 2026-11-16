@@ -26,6 +26,7 @@ type Querier interface {
 	DeleteGameGenres(ctx context.Context, gameID pgtype.UUID) error
 	DeleteGameLike(ctx context.Context, arg DeleteGameLikeParams) error
 	DeleteGamePlatforms(ctx context.Context, gameID pgtype.UUID) error
+	DeleteGamePlayStyles(ctx context.Context, gameID pgtype.UUID) error
 	DeleteOAuthAccountByUserAndProvider(ctx context.Context, arg DeleteOAuthAccountByUserAndProviderParams) error
 	DeleteSavedGame(ctx context.Context, arg DeleteSavedGameParams) error
 	DeleteSession(ctx context.Context, id string) error
@@ -38,6 +39,7 @@ type Querier interface {
 	GetGameBySlug(ctx context.Context, slug string) (Game, error)
 	GetGameGenres(ctx context.Context, gameID pgtype.UUID) ([]GetGameGenresRow, error)
 	GetGamePlatforms(ctx context.Context, gameID pgtype.UUID) ([]GetGamePlatformsRow, error)
+	GetGamePlayStyles(ctx context.Context, gameID pgtype.UUID) ([]GetGamePlayStylesRow, error)
 	GetHomeNew(ctx context.Context) ([]Game, error)
 	GetHomePopular(ctx context.Context) ([]Game, error)
 	GetHomeTrending(ctx context.Context) ([]Game, error)
@@ -56,6 +58,7 @@ type Querier interface {
 	InsertGameGenres(ctx context.Context, arg InsertGameGenresParams) error
 	InsertGameLike(ctx context.Context, arg InsertGameLikeParams) error
 	InsertGamePlatforms(ctx context.Context, arg InsertGamePlatformsParams) error
+	InsertGamePlayStyles(ctx context.Context, arg InsertGamePlayStylesParams) error
 	InsertSavedGame(ctx context.Context, arg InsertSavedGameParams) error
 	ListCommentsForGameNewest(ctx context.Context, arg ListCommentsForGameNewestParams) ([]ListCommentsForGameNewestRow, error)
 	ListCommentsForGameTop(ctx context.Context, arg ListCommentsForGameTopParams) ([]ListCommentsForGameTopRow, error)

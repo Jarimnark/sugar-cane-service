@@ -172,6 +172,12 @@ func (stubGameRepo) GetPlatforms(context.Context, pgtype.UUID) ([]sqlcgen.GetGam
 func (stubGameRepo) UpdateDevForOwner(_ context.Context, _ pgtype.UUID, _ pgtype.Text) error {
 	return nil
 }
+func (stubGameRepo) UpsertPlayStyles(context.Context, pgtype.UUID, []pgtype.UUID) error {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) GetPlayStyles(context.Context, pgtype.UUID) ([]sqlcgen.GetGamePlayStylesRow, error) {
+	panic("not needed in setting tests")
+}
 
 var _ gamerepo.Repository = stubGameRepo{}
 

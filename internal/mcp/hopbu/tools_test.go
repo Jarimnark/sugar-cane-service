@@ -148,8 +148,9 @@ func TestSaveUpdateMergesFields(t *testing.T) {
 	g := &fakeGames{stored: map[string]gamedto.GameResponse{
 		"g1": {
 			ID: "g1", Slug: "tide", Name: "Tide", Pitch: "old pitch here", Description: "old description",
-			LinkWeb: "https://tide.example", Banner: "http://hopbu/b.jpg", PlayStyle: "pve",
+			LinkWeb: "https://tide.example", Banner: "http://hopbu/b.jpg",
 			Tags: []string{"a"}, Genres: []gamedto.OptionItem{{ID: "g-adv"}}, Platforms: []gamedto.OptionItem{{ID: "p-web"}},
+			PlayStyles: []gamedto.OptionItem{{ID: "ps-pve"}},
 		},
 	}}
 	_, err := call(t, Deps{Games: g}, "save_game", `{"id":"g1","pitch":"brand new pitch","tags":["x","y"]}`)
@@ -163,11 +164,11 @@ func TestSaveUpdateMergesFields(t *testing.T) {
 	if r.ID != "g1" || r.Name != "Tide" || r.Pitch != "brand new pitch" || r.Description != "old description" {
 		t.Errorf("merged req = %+v", r)
 	}
-	if r.LinkWeb != "https://tide.example" || r.Banner != "http://hopbu/b.jpg" || r.PlayStyle != "pve" {
+	if r.LinkWeb != "https://tide.example" || r.Banner != "http://hopbu/b.jpg" {
 		t.Errorf("kept fields lost: %+v", r)
 	}
-	if strings.Join(r.Tags, ",") != "x,y" || strings.Join(r.GenreIDs, ",") != "g-adv" || strings.Join(r.PlatformIDs, ",") != "p-web" {
-		t.Errorf("lists = %v %v %v", r.Tags, r.GenreIDs, r.PlatformIDs)
+	if strings.Join(r.Tags, ",") != "x,y" || strings.Join(r.GenreIDs, ",") != "g-adv" || strings.Join(r.PlatformIDs, ",") != "p-web" || strings.Join(r.PlayStyleIDs, ",") != "ps-pve" {
+		t.Errorf("lists = %v %v %v %v", r.Tags, r.GenreIDs, r.PlatformIDs, r.PlayStyleIDs)
 	}
 }
 

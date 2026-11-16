@@ -74,7 +74,7 @@ func validatePublishReady(req gamedto.CreateOrUpdateGameRequest) error {
 	if req.Banner == "" {
 		missing = append(missing, "banner")
 	}
-	if req.PlayStyle == "" {
+	if len(req.PlayStyleIDs) == 0 {
 		missing = append(missing, "play_style")
 	}
 	if req.LinkWeb == "" && req.LinkAndroid == "" && req.LinkIos == "" {
@@ -128,7 +128,6 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 			VideoLinks:  coalesceStrings(req.VideoLinks),
 			Screenshots: coalesceStrings(req.Screenshots),
 			BannerUrl:   optionalText(req.Banner),
-			PlayStyle:   optionalText(req.PlayStyle),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("CreateOrUpdateGame create: %w", err)
@@ -153,7 +152,6 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 			VideoLinks:  coalesceStrings(req.VideoLinks),
 			Screenshots: coalesceStrings(req.Screenshots),
 			BannerUrl:   optionalText(req.Banner),
-			PlayStyle:   optionalText(req.PlayStyle),
 			Dev:         optionalText(dev),
 		})
 		if err != nil {
@@ -186,6 +184,20 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 			return nil, fmt.Errorf("UpsertPlatforms: %w", err)
 		}
 	}
+	if len(req.PlayStyleIDs) > 0 {
+		if len(req.PlayStyleIDs) > 3 {
+			return nil, domain.BadRequest("pick at most 3 play styles", nil)
+		}
+		playStyleUUIDs := make([]pgtype.UUID, len(req.PlayStyleIDs))
+		for i, id := range req.PlayStyleIDs {
+			if err := playStyleUUIDs[i].Scan(id); err != nil {
+				return nil, domain.BadRequest("invalid play style ID", err)
+			}
+		}
+		if err := s.games.UpsertPlayStyles(ctx, game.ID, playStyleUUIDs); err != nil {
+			return nil, fmt.Errorf("UpsertPlayStyles: %w", err)
+		}
+	}
 
 	if publish && game.Status != "published" {
 		game, err = s.games.Publish(ctx, sqlcgen.PublishGameParams{
@@ -216,7 +228,19 @@ func (s *svc) GetMyGame(ctx context.Context, userID pgtype.UUID, gameID string) 
 	if game.OwnerID != userID {
 		return nil, domain.Forbidden("you don't own this game")
 	}
-	resp := gamemap.ToResponse(game)
+	genres, err := s.games.GetGenres(ctx, game.ID)
+	if err != nil {
+		return nil, fmt.Errorf("GetMyGame genres: %w", err)
+	}
+	platforms, err := s.games.GetPlatforms(ctx, game.ID)
+	if err != nil {
+		return nil, fmt.Errorf("GetMyGame platforms: %w", err)
+	}
+	playStyles, err := s.games.GetPlayStyles(ctx, game.ID)
+	if err != nil {
+		return nil, fmt.Errorf("GetMyGame play_styles: %w", err)
+	}
+	resp := gamemap.ToResponseWithDetails(game, genres, platforms, playStyles)
 	return &resp, nil
 }
 

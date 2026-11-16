@@ -128,6 +128,14 @@ func (m *mockGameRepo) UpdateDevForOwner(_ context.Context, _ pgtype.UUID, _ pgt
 	return nil
 }
 
+func (m *mockGameRepo) UpsertPlayStyles(_ context.Context, _ pgtype.UUID, _ []pgtype.UUID) error {
+	return nil
+}
+
+func (m *mockGameRepo) GetPlayStyles(_ context.Context, _ pgtype.UUID) ([]sqlcgen.GetGamePlayStylesRow, error) {
+	return nil, nil
+}
+
 // --- helpers ---
 
 var (
@@ -250,7 +258,7 @@ func TestCreateOrUpdateGame_Create_ThenPublish(t *testing.T) {
 		Bg:          "#ffffff",
 		Players:     "1-4",
 		Banner:      "https://example.com/banner.jpg",
-		PlayStyle:   "co-op",
+		PlayStyleIDs: []string{"33333333-3333-3333-3333-333333333333"},
 		LinkWeb:     "https://example.com/play",
 		GenreIDs:    []string{"11111111-1111-1111-1111-111111111111"},
 		PlatformIDs: []string{"22222222-2222-2222-2222-222222222222"},
@@ -351,7 +359,7 @@ func TestCreateOrUpdateGame_AlreadyPublished_SkipsPublish(t *testing.T) {
 		Bg:          "#ffffff",
 		Players:     "1-4",
 		Banner:      "https://example.com/banner.jpg",
-		PlayStyle:   "co-op",
+		PlayStyleIDs: []string{"33333333-3333-3333-3333-333333333333"},
 		LinkWeb:     "https://example.com/play",
 		GenreIDs:    []string{"11111111-1111-1111-1111-111111111111"},
 		PlatformIDs: []string{"22222222-2222-2222-2222-222222222222"},

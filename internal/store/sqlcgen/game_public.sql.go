@@ -12,7 +12,7 @@ import (
 )
 
 const getHomeNew = `-- name: GetHomeNew :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT 5
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT 5
 `
 
 func (q *Queries) GetHomeNew(ctx context.Context) ([]Game, error) {
@@ -48,7 +48,6 @@ func (q *Queries) GetHomeNew(ctx context.Context) ([]Game, error) {
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -61,7 +60,7 @@ func (q *Queries) GetHomeNew(ctx context.Context) ([]Game, error) {
 }
 
 const getHomePopular = `-- name: GetHomePopular :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE status = 'published' ORDER BY like_count DESC LIMIT 6
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY like_count DESC LIMIT 6
 `
 
 func (q *Queries) GetHomePopular(ctx context.Context) ([]Game, error) {
@@ -97,7 +96,6 @@ func (q *Queries) GetHomePopular(ctx context.Context) ([]Game, error) {
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -110,7 +108,7 @@ func (q *Queries) GetHomePopular(ctx context.Context) ([]Game, error) {
 }
 
 const getHomeTrending = `-- name: GetHomeTrending :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games WHERE status = 'published' ORDER BY visit_count DESC LIMIT 5
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY visit_count DESC LIMIT 5
 `
 
 func (q *Queries) GetHomeTrending(ctx context.Context) ([]Game, error) {
@@ -146,7 +144,6 @@ func (q *Queries) GetHomeTrending(ctx context.Context) ([]Game, error) {
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -159,7 +156,7 @@ func (q *Queries) GetHomeTrending(ctx context.Context) ([]Game, error) {
 }
 
 const getRelatedGames = `-- name: GetRelatedGames :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url, play_style FROM games
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games
 WHERE status = 'published' AND id != $1::uuid AND tags && $2::text[]
 ORDER BY like_count DESC LIMIT 6
 `
@@ -202,7 +199,6 @@ func (q *Queries) GetRelatedGames(ctx context.Context, arg GetRelatedGamesParams
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
@@ -224,7 +220,7 @@ func (q *Queries) IncrementVisitCount(ctx context.Context, id pgtype.UUID) error
 }
 
 const listGamesFiltered = `-- name: ListGamesFiltered :many
-SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url, g.play_style FROM games g
+SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url FROM games g
 WHERE g.status = 'published'
   AND ($1::uuid IS NULL OR EXISTS (
     SELECT 1 FROM game_genres gg WHERE gg.game_id = g.id AND gg.genre_id = $1::uuid
@@ -289,7 +285,6 @@ func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredPa
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
-			&i.PlayStyle,
 		); err != nil {
 			return nil, err
 		}
