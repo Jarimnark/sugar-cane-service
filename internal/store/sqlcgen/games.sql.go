@@ -506,3 +506,18 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 	)
 	return i, err
 }
+
+const updateGamesDevForOwner = `-- name: UpdateGamesDevForOwner :exec
+UPDATE games SET dev = $2, updated_at = NOW()
+WHERE owner_id = $1
+`
+
+type UpdateGamesDevForOwnerParams struct {
+	OwnerID pgtype.UUID `json:"owner_id"`
+	Dev     pgtype.Text `json:"dev"`
+}
+
+func (q *Queries) UpdateGamesDevForOwner(ctx context.Context, arg UpdateGamesDevForOwnerParams) error {
+	_, err := q.db.Exec(ctx, updateGamesDevForOwner, arg.OwnerID, arg.Dev)
+	return err
+}

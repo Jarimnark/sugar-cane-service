@@ -82,7 +82,7 @@ func main() {
 	userService := usersvc.New(users, sessions, oauths, pool)
 	gameService := gamesvc.New(games, sessions, q)
 	authService := authsvc.New(userService, cfg)
-	settingService := settingsvc.New(users, oauths, sessions, pool)
+	settingService := settingsvc.New(users, games, oauths, sessions, pool)
 	listService := listsvc.New(likes, saved, pool)
 	devService := devsvc.New(games, users)
 	commentService := commentsvc.New(comments, pool)

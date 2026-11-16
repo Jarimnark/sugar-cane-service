@@ -102,3 +102,10 @@ func (r *repo) GetGenres(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.Get
 func (r *repo) GetPlatforms(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGamePlatformsRow, error) {
 	return r.queries(ctx).GetGamePlatforms(ctx, gameID)
 }
+
+func (r *repo) UpdateDevForOwner(ctx context.Context, ownerID pgtype.UUID, dev pgtype.Text) error {
+	return r.queries(ctx).UpdateGamesDevForOwner(ctx, sqlcgen.UpdateGamesDevForOwnerParams{
+		OwnerID: ownerID,
+		Dev:     dev,
+	})
+}

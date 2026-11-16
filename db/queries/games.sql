@@ -43,6 +43,10 @@ RETURNING *;
 -- name: DeleteGame :exec
 DELETE FROM games WHERE id = $1 AND owner_id = $2;
 
+-- name: UpdateGamesDevForOwner :exec
+UPDATE games SET dev = $2, updated_at = NOW()
+WHERE owner_id = $1;
+
 -- name: DeleteGameGenres :exec
 DELETE FROM game_genres WHERE game_id = $1;
 

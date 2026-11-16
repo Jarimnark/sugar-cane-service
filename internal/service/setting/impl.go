@@ -9,6 +9,7 @@ import (
 
 	"github.com/Jarimnark/sugar-cane-service/internal/dbutil"
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
+	gamerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/game"
 	oauthrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/oauth"
 	sessionrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/session"
 	userrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/user"
@@ -18,14 +19,15 @@ import (
 
 type svc struct {
 	users    userrepo.Repository
+	games    gamerepo.Repository
 	oauths   oauthrepo.Repository
 	sessions sessionrepo.Repository
 	pool     *pgxpool.Pool
 }
 
 // New constructs the setting service with all required dependencies.
-func New(users userrepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository, pool *pgxpool.Pool) Service {
-	return &svc{users: users, oauths: oauths, sessions: sessions, pool: pool}
+func New(users userrepo.Repository, games gamerepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository, pool *pgxpool.Pool) Service {
+	return &svc{users: users, games: games, oauths: oauths, sessions: sessions, pool: pool}
 }
 
 func (s *svc) CreateProfile(ctx context.Context, userID pgtype.UUID, req userdto.UpdateProfileRequest) (*userdto.UserResponse, error) {
@@ -41,6 +43,12 @@ func (s *svc) UpdateMe(ctx context.Context, userID pgtype.UUID, req userdto.Upda
 	})
 	if err != nil {
 		return nil, fmt.Errorf("UpdateMe: %w", err)
+	}
+	// Keep the "by <X>" label on every game this user owns in sync with the
+	// profile display_name, so renaming yourself in settings propagates to
+	// existing game pages without a per-game edit pass.
+	if err := s.games.UpdateDevForOwner(ctx, userID, pgtype.Text{String: u.DisplayName, Valid: true}); err != nil {
+		return nil, fmt.Errorf("UpdateMe: cascade dev: %w", err)
 	}
 	return userToDTO(u), nil
 }

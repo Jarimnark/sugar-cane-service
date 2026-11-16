@@ -124,6 +124,10 @@ func (m *mockGameRepo) GetPlatforms(ctx context.Context, gameID pgtype.UUID) ([]
 	return nil, nil
 }
 
+func (m *mockGameRepo) UpdateDevForOwner(_ context.Context, _ pgtype.UUID, _ pgtype.Text) error {
+	return nil
+}
+
 // --- helpers ---
 
 var (

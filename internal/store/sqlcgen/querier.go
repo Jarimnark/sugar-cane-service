@@ -74,6 +74,7 @@ type Querier interface {
 	SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error)
 	TouchSession(ctx context.Context, id string) error
 	UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, error)
+	UpdateGamesDevForOwner(ctx context.Context, arg UpdateGamesDevForOwnerParams) error
 	UpdateUserPhoto(ctx context.Context, arg UpdateUserPhotoParams) (User, error)
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	VerifyUserEmail(ctx context.Context, id pgtype.UUID) error

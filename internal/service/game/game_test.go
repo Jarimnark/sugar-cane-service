@@ -79,6 +79,10 @@ func (m *mockGameRepo) GetPlatforms(_ context.Context, _ pgtype.UUID) ([]sqlcgen
 	return nil, nil
 }
 
+func (m *mockGameRepo) UpdateDevForOwner(_ context.Context, _ pgtype.UUID, _ pgtype.Text) error {
+	return nil
+}
+
 // --- mock sessionrepo ---
 
 type mockSessionRepo struct{}

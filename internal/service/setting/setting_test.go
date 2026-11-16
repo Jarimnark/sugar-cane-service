@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
+	gamerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/game"
 	oauthrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/oauth"
 	sessionrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/session"
 	userrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/user"
@@ -122,10 +123,62 @@ func stubUser(displayName, bio string) sqlcgen.User {
 	}
 }
 
+// stubGameRepo is a no-op gamerepo used by setting tests; only UpdateDevForOwner
+// is ever invoked.
+type stubGameRepo struct{}
+
+func (stubGameRepo) Create(context.Context, sqlcgen.CreateGameParams) (sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) GetByID(context.Context, pgtype.UUID) (sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) GetBySlug(context.Context, string) (sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) ListPublished(context.Context) ([]sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) ListByOwner(context.Context, pgtype.UUID) ([]sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) Update(context.Context, sqlcgen.UpdateGameParams) (sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) Publish(context.Context, sqlcgen.PublishGameParams) (sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) Delete(context.Context, sqlcgen.DeleteGameParams) error {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) GetRelated(context.Context, pgtype.UUID, []string) ([]sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) IncrementVisitCount(context.Context, pgtype.UUID) error {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) UpsertGenres(context.Context, pgtype.UUID, []pgtype.UUID) error {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) UpsertPlatforms(context.Context, pgtype.UUID, []pgtype.UUID) error {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) GetGenres(context.Context, pgtype.UUID) ([]sqlcgen.GetGameGenresRow, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) GetPlatforms(context.Context, pgtype.UUID) ([]sqlcgen.GetGamePlatformsRow, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) UpdateDevForOwner(_ context.Context, _ pgtype.UUID, _ pgtype.Text) error {
+	return nil
+}
+
+var _ gamerepo.Repository = stubGameRepo{}
+
 // newSvc builds a setting service with the provided fakes and nil pool.
 // Tests that exercise DeleteAccount must provide their own pool — see TestDeleteAccount.
 func newSvc(users userrepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository) settingsvc.Service {
-	return settingsvc.New(users, oauths, sessions, nil)
+	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, nil)
 }
 
 // ---------------------------------------------------------------------------

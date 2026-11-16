@@ -23,4 +23,5 @@ type Repository interface {
 	UpsertPlatforms(ctx context.Context, gameID pgtype.UUID, platformIDs []pgtype.UUID) error
 	GetGenres(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGameGenresRow, error)
 	GetPlatforms(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGamePlatformsRow, error)
+	UpdateDevForOwner(ctx context.Context, ownerID pgtype.UUID, dev pgtype.Text) error
 }
