@@ -249,21 +249,26 @@ func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredPa
 }
 
 const suggestGames = `-- name: SuggestGames :many
-SELECT id, slug, name, dev, bg FROM games
-WHERE status = 'published'
+SELECT g.id, g.slug, g.name, g.dev, g.banner_url,
+       COALESCE((SELECT ge.name FROM game_genres gg JOIN genres ge ON ge.id = gg.genre_id
+                 WHERE gg.game_id = g.id ORDER BY ge.name LIMIT 1), '')::text AS genre
+FROM games g
+WHERE g.status = 'published'
   AND $1::text <> ''
-  AND name ILIKE '%' || $1::text || '%'
-ORDER BY like_count DESC LIMIT 10
+  AND g.name ILIKE '%' || $1::text || '%'
+ORDER BY g.like_count DESC LIMIT 5
 `
 
 type SuggestGamesRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Slug string      `json:"slug"`
-	Name string      `json:"name"`
-	Dev  pgtype.Text `json:"dev"`
-	Bg   pgtype.Text `json:"bg"`
+	ID        pgtype.UUID `json:"id"`
+	Slug      string      `json:"slug"`
+	Name      string      `json:"name"`
+	Dev       pgtype.Text `json:"dev"`
+	BannerUrl pgtype.Text `json:"banner_url"`
+	Genre     string      `json:"genre"`
 }
 
+// Header search: art, name, developer and first genre for up to 5 matches.
 func (q *Queries) SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error) {
 	rows, err := q.db.Query(ctx, suggestGames, dollar_1)
 	if err != nil {
@@ -278,7 +283,8 @@ func (q *Queries) SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestG
 			&i.Slug,
 			&i.Name,
 			&i.Dev,
-			&i.Bg,
+			&i.BannerUrl,
+			&i.Genre,
 		); err != nil {
 			return nil, err
 		}

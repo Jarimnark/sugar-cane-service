@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -221,16 +222,23 @@ func (s *svc) List(ctx context.Context, req gamedto.ListRequest) ([]gamedto.Game
 	return gamemap.ToResponses(games), nil
 }
 
-func (s *svc) Suggest(ctx context.Context, q string) ([]string, error) {
-	rows, err := s.q.SuggestGames(ctx, q)
+func (s *svc) Suggest(ctx context.Context, q string) ([]gamedto.SuggestItem, error) {
+	rows, err := s.q.SuggestGames(ctx, strings.TrimSpace(q))
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("Suggest: %w", err))
 	}
-	names := make([]string, 0, len(rows))
+	out := make([]gamedto.SuggestItem, 0, len(rows))
 	for _, r := range rows {
-		names = append(names, r.Name)
+		out = append(out, gamedto.SuggestItem{
+			ID:     r.ID.String(),
+			Slug:   r.Slug,
+			Name:   r.Name,
+			Dev:    r.Dev.String,
+			Banner: r.BannerUrl.String,
+			Genre:  r.Genre,
+		})
 	}
-	return names, nil
+	return out, nil
 }
 
 func (s *svc) GetGame(ctx context.Context, id string) (*gamedto.GameResponse, error) {

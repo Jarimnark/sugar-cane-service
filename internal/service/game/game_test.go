@@ -18,9 +18,9 @@ import (
 // --- mock gamerepo ---
 
 type mockGameRepo struct {
-	getByIDFunc          func(ctx context.Context, id pgtype.UUID) (sqlcgen.Game, error)
-	getRelatedFunc       func(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error)
-	incrementVisitFunc   func(ctx context.Context, id pgtype.UUID) error
+	getByIDFunc        func(ctx context.Context, id pgtype.UUID) (sqlcgen.Game, error)
+	getRelatedFunc     func(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error)
+	incrementVisitFunc func(ctx context.Context, id pgtype.UUID) error
 }
 
 func (m *mockGameRepo) Create(_ context.Context, _ sqlcgen.CreateGameParams) (sqlcgen.Game, error) {
@@ -101,8 +101,8 @@ func (m *mockSessionRepo) Create(_ context.Context, _ sqlcgen.CreateSessionParam
 func (m *mockSessionRepo) Get(_ context.Context, _ string) (sqlcgen.Session, error) {
 	return sqlcgen.Session{}, nil
 }
-func (m *mockSessionRepo) Touch(_ context.Context, _ string) error { return nil }
-func (m *mockSessionRepo) Delete(_ context.Context, _ string) error { return nil }
+func (m *mockSessionRepo) Touch(_ context.Context, _ string) error                 { return nil }
+func (m *mockSessionRepo) Delete(_ context.Context, _ string) error                { return nil }
 func (m *mockSessionRepo) DeleteAllForUser(_ context.Context, _ pgtype.UUID) error { return nil }
 func (m *mockSessionRepo) ListForUser(_ context.Context, _ pgtype.UUID) ([]sqlcgen.Session, error) {
 	return nil, nil

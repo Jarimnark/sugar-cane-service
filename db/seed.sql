@@ -10,25 +10,8 @@
 
 BEGIN;
 
--- ─────────────────────────────────────────────────────────────
--- Genres
--- ─────────────────────────────────────────────────────────────
-INSERT INTO genres (id, name, slug) VALUES
-    ('a1111111-0000-0000-0000-000000000001', 'Action',   'action'),
-    ('a1111111-0000-0000-0000-000000000002', 'Puzzle',   'puzzle'),
-    ('a1111111-0000-0000-0000-000000000003', 'Strategy', 'strategy'),
-    ('a1111111-0000-0000-0000-000000000004', 'Arcade',   'arcade'),
-    ('a1111111-0000-0000-0000-000000000005', 'RPG',      'rpg')
-ON CONFLICT (slug) DO NOTHING;
-
--- ─────────────────────────────────────────────────────────────
--- Platforms
--- ─────────────────────────────────────────────────────────────
-INSERT INTO platforms (id, name, slug) VALUES
-    ('b2222222-0000-0000-0000-000000000001', 'Web',     'web'),
-    ('b2222222-0000-0000-0000-000000000002', 'Android', 'android'),
-    ('b2222222-0000-0000-0000-000000000003', 'iOS',     'ios')
-ON CONFLICT (slug) DO NOTHING;
+-- Genres, platforms, play styles and player counts come from the migrations;
+-- links below look them up by slug so this file works on a fresh database.
 
 -- ─────────────────────────────────────────────────────────────
 -- Users (OAuth-style: password_hash = NULL)
@@ -70,7 +53,7 @@ INSERT INTO games (id, owner_id, slug, name, dev, pitch, description, bg, player
      'neon-runner', 'Neon Runner', 'Test User',
      'A fast arcade runner through neon streets.',
      '{"v":1,"blocks":[{"type":"p","children":[{"text":"Dash through neon streets."}]}]}',
-     '#FF5733', '1', ARRAY['arcade','runner','neon'],
+     '#FF5733', 'single-player', ARRAY['arcade','runner','neon'],
      'published', 42, 500, 'https://example.com/neon-runner'),
 
     ('c3333333-0000-0000-0000-000000000002',
@@ -78,7 +61,7 @@ INSERT INTO games (id, owner_id, slug, name, dev, pitch, description, bg, player
      'cube-logic', 'Cube Logic', 'Test User',
      'A chill puzzle game about rotating cubes.',
      '{"v":1,"blocks":[{"type":"p","children":[{"text":"Rotate cubes to match the target."}]}]}',
-     '#3498DB', '1', ARRAY['puzzle','relaxing'],
+     '#3498DB', 'single-player', ARRAY['puzzle','relaxing'],
      'published', 120, 300, 'https://example.com/cube-logic'),
 
     ('c3333333-0000-0000-0000-000000000003',
@@ -86,7 +69,7 @@ INSERT INTO games (id, owner_id, slug, name, dev, pitch, description, bg, player
      'tactic-grid', 'Tactic Grid', 'Other Dev',
      'Turn-based tactics on a 6x6 grid.',
      '{"v":1,"blocks":[{"type":"p","children":[{"text":"Outsmart the AI on a 6x6 grid."}]}]}',
-     '#2ECC71', '1-2', ARRAY['strategy','tactics','turn-based'],
+     '#2ECC71', 'local-2p', ARRAY['strategy','tactics','turn-based'],
      'published', 85, 700, 'https://example.com/tactic-grid'),
 
     ('c3333333-0000-0000-0000-000000000004',
@@ -94,7 +77,7 @@ INSERT INTO games (id, owner_id, slug, name, dev, pitch, description, bg, player
      'pixel-quest', 'Pixel Quest', 'Other Dev',
      'A retro pixel-art RPG with a tiny party of three.',
      '{"v":1,"blocks":[{"type":"p","children":[{"text":"A short retro RPG."}]}]}',
-     '#9B59B6', '1', ARRAY['rpg','retro','pixel'],
+     '#9B59B6', 'single-player', ARRAY['rpg','retro','pixel'],
      'published', 60, 200, 'https://example.com/pixel-quest'),
 
     ('c3333333-0000-0000-0000-000000000005',
@@ -102,7 +85,7 @@ INSERT INTO games (id, owner_id, slug, name, dev, pitch, description, bg, player
      'ninja-jump', 'Ninja Jump', 'Test User',
      'Tap to jump across rooftops. Beat your best run.',
      '{"v":1,"blocks":[{"type":"p","children":[{"text":"One tap, infinite rooftops."}]}]}',
-     '#E67E22', '1', ARRAY['action','arcade','runner'],
+     '#E67E22', 'single-player', ARRAY['action','arcade','runner'],
      'published', 15, 900, 'https://example.com/ninja-jump'),
 
     -- A drafted game for u1 — tests /me/game listing and publish flow.
@@ -111,34 +94,38 @@ INSERT INTO games (id, owner_id, slug, name, dev, pitch, description, bg, player
      'secret-wip', 'Secret WIP', 'Test User',
      'Work in progress — not published yet.',
      '{"v":1,"blocks":[{"type":"p","children":[{"text":"Still cooking."}]}]}',
-     '#95A5A6', '1', ARRAY['wip'],
+     '#95A5A6', 'single-player', ARRAY['wip'],
      'drafted', 0, 0, NULL)
 ON CONFLICT (slug) DO NOTHING;
 
 -- ─────────────────────────────────────────────────────────────
 -- game_genres (many-to-many)
 -- ─────────────────────────────────────────────────────────────
-INSERT INTO game_genres (game_id, genre_id) VALUES
-    ('c3333333-0000-0000-0000-000000000001', 'a1111111-0000-0000-0000-000000000004'), -- Neon Runner → Arcade
-    ('c3333333-0000-0000-0000-000000000001', 'a1111111-0000-0000-0000-000000000001'), -- Neon Runner → Action
-    ('c3333333-0000-0000-0000-000000000002', 'a1111111-0000-0000-0000-000000000002'), -- Cube Logic → Puzzle
-    ('c3333333-0000-0000-0000-000000000003', 'a1111111-0000-0000-0000-000000000003'), -- Tactic Grid → Strategy
-    ('c3333333-0000-0000-0000-000000000004', 'a1111111-0000-0000-0000-000000000005'), -- Pixel Quest → RPG
-    ('c3333333-0000-0000-0000-000000000005', 'a1111111-0000-0000-0000-000000000001'), -- Ninja Jump → Action
-    ('c3333333-0000-0000-0000-000000000005', 'a1111111-0000-0000-0000-000000000004')  -- Ninja Jump → Arcade
+INSERT INTO game_genres (game_id, genre_id)
+SELECT v.game_id::uuid, g.id FROM (VALUES
+    ('c3333333-0000-0000-0000-000000000001', 'action'),       -- Neon Runner
+    ('c3333333-0000-0000-0000-000000000001', 'platformer'),
+    ('c3333333-0000-0000-0000-000000000002', 'puzzle'),       -- Cube Logic
+    ('c3333333-0000-0000-0000-000000000003', 'strategy'),     -- Tactic Grid
+    ('c3333333-0000-0000-0000-000000000004', 'adventure'),    -- Pixel Quest
+    ('c3333333-0000-0000-0000-000000000005', 'action'),       -- Ninja Jump
+    ('c3333333-0000-0000-0000-000000000005', 'platformer')
+) AS v(game_id, slug) JOIN genres g ON g.slug = v.slug
 ON CONFLICT DO NOTHING;
 
 -- ─────────────────────────────────────────────────────────────
 -- game_platforms (many-to-many)
 -- ─────────────────────────────────────────────────────────────
-INSERT INTO game_platforms (game_id, platform_id) VALUES
-    ('c3333333-0000-0000-0000-000000000001', 'b2222222-0000-0000-0000-000000000001'), -- Neon Runner → Web
-    ('c3333333-0000-0000-0000-000000000001', 'b2222222-0000-0000-0000-000000000002'), -- Neon Runner → Android
-    ('c3333333-0000-0000-0000-000000000002', 'b2222222-0000-0000-0000-000000000001'), -- Cube Logic → Web
-    ('c3333333-0000-0000-0000-000000000003', 'b2222222-0000-0000-0000-000000000001'), -- Tactic Grid → Web
-    ('c3333333-0000-0000-0000-000000000004', 'b2222222-0000-0000-0000-000000000003'), -- Pixel Quest → iOS
-    ('c3333333-0000-0000-0000-000000000005', 'b2222222-0000-0000-0000-000000000002'), -- Ninja Jump → Android
-    ('c3333333-0000-0000-0000-000000000005', 'b2222222-0000-0000-0000-000000000003')  -- Ninja Jump → iOS
+INSERT INTO game_platforms (game_id, platform_id)
+SELECT v.game_id::uuid, p.id FROM (VALUES
+    ('c3333333-0000-0000-0000-000000000001', 'web'),          -- Neon Runner
+    ('c3333333-0000-0000-0000-000000000001', 'mobile'),
+    ('c3333333-0000-0000-0000-000000000002', 'web'),          -- Cube Logic
+    ('c3333333-0000-0000-0000-000000000003', 'web'),          -- Tactic Grid
+    ('c3333333-0000-0000-0000-000000000003', 'pc'),
+    ('c3333333-0000-0000-0000-000000000004', 'mobile'),       -- Pixel Quest
+    ('c3333333-0000-0000-0000-000000000005', 'mobile')        -- Ninja Jump
+) AS v(game_id, slug) JOIN platforms p ON p.slug = v.slug
 ON CONFLICT DO NOTHING;
 
 -- ─────────────────────────────────────────────────────────────

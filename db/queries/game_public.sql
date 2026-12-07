@@ -8,11 +8,15 @@ SELECT * FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT sq
 UPDATE games SET visit_count = visit_count + 1 WHERE id = $1;
 
 -- name: SuggestGames :many
-SELECT id, slug, name, dev, bg FROM games
-WHERE status = 'published'
+-- Header search: art, name, developer and first genre for up to 5 matches.
+SELECT g.id, g.slug, g.name, g.dev, g.banner_url,
+       COALESCE((SELECT ge.name FROM game_genres gg JOIN genres ge ON ge.id = gg.genre_id
+                 WHERE gg.game_id = g.id ORDER BY ge.name LIMIT 1), '')::text AS genre
+FROM games g
+WHERE g.status = 'published'
   AND $1::text <> ''
-  AND name ILIKE '%' || $1::text || '%'
-ORDER BY like_count DESC LIMIT 10;
+  AND g.name ILIKE '%' || $1::text || '%'
+ORDER BY g.like_count DESC LIMIT 5;
 
 -- name: ListGamesFiltered :many
 SELECT g.* FROM games g

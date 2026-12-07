@@ -46,7 +46,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | GET | /master-option | done | Genres + Platforms dropdown options |
 | GET | /category-detail | done | Game counts by genre and platform |
 | POST | /game/list | done | Filtered by genre_id/platform_id/q (ILIKE name); sort ∈ {popular (visit_count), most_liked (like_count), newest (default: created_at)}; paginated |
-| GET | /game/suggest | done | ILIKE search on name; returns [] when q is blank; top 10 by like_count |
+| GET | /game/suggest | done | ILIKE on name; [] when q is blank; top 5 by like_count as `{id, slug, name, dev, banner, genre}` |
 | GET | /game/:id | done | Game detail. Does **not** count a view; the web calls `/game/:id/event?type=view` once per page load |
 | GET | /game/:id/related | done | Related by tags overlap, excludes self |
 | POST | /game/:id/event | done | `?type=view` (default) or `play`. Logs into `game_events`; repeats by the same viewer within 30 min are ignored. A new view also increments visit_count. 400 `invalid_event` for other types |

@@ -119,3 +119,13 @@ type CategoryItem struct {
 	Slug      string `json:"slug"`
 	GameCount int    `json:"game_count"`
 }
+
+// SuggestItem is one header-search suggestion.
+type SuggestItem struct {
+	ID     string `json:"id"`
+	Slug   string `json:"slug"`
+	Name   string `json:"name"`
+	Dev    string `json:"dev"`
+	Banner string `json:"banner"`
+	Genre  string `json:"genre"`
+}

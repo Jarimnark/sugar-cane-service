@@ -79,6 +79,7 @@ type Querier interface {
 	// this game in the last 30 minutes. Returns no rows when it was a duplicate.
 	RecordGameEvent(ctx context.Context, arg RecordGameEventParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id pgtype.UUID) error
+	// Header search: art, name, developer and first genre for up to 5 matches.
 	SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error)
 	TouchSession(ctx context.Context, id string) error
 	UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, error)
