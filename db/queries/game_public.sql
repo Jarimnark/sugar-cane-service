@@ -46,6 +46,21 @@ ORDER BY
   g.created_at DESC, g.id
 LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
+-- name: GetRelatedGamesRanked :many
+-- Games that share a tag or a genre with this one: most shared tags first,
+-- then most shared genres, then likes. Unrelated games are never padded in.
+SELECT sqlc.embed(g) FROM games g
+CROSS JOIN LATERAL (
+  SELECT cardinality(ARRAY(SELECT lower(t) FROM unnest(g.tags) t
+                           INTERSECT SELECT lower(t) FROM unnest(sqlc.arg(tags)::text[]) t)) AS shared_tags,
+         (SELECT count(*) FROM game_genres a JOIN game_genres b ON b.genre_id = a.genre_id
+          WHERE a.game_id = g.id AND b.game_id = sqlc.arg(game_id)::uuid) AS shared_genres
+) s
+WHERE g.status = 'published' AND g.id <> sqlc.arg(game_id)::uuid
+  AND (s.shared_tags > 0 OR s.shared_genres > 0)
+ORDER BY s.shared_tags DESC, s.shared_genres DESC, g.like_count DESC, g.id
+LIMIT sqlc.arg(row_limit)::int;
+
 -- name: GetRelatedGames :many
 SELECT * FROM games
 WHERE status = 'published' AND id != $1::uuid AND tags && $2::text[]

@@ -76,9 +76,21 @@ type GameResponse struct {
 	Platforms   []OptionItem `json:"platforms,omitempty"`
 	VideoLinks  []string     `json:"video_links,omitempty"`
 	Screenshots []string     `json:"screenshots,omitempty"`
+	UpdatedAt   time.Time    `json:"updated_at"`
+	// PlayersLabel is the display name for Players (game page facts only).
+	PlayersLabel string `json:"players_label,omitempty"`
+	// Owner is the developer's public profile (game page only).
+	Owner *OwnerSummary `json:"owner,omitempty"`
 	// Liked and Saved are only sent to a logged-in viewer.
 	Liked *bool `json:"liked,omitempty"`
 	Saved *bool `json:"saved,omitempty"`
+}
+
+// OwnerSummary is what a game page shows about its developer.
+type OwnerSummary struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	PhotoURL    string `json:"photo_url,omitempty"`
 }
 
 // ListRequest is the Browse query. Filters take option slugs; several values in

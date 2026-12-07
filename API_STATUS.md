@@ -47,8 +47,8 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | GET | /category-detail | done | Browse filter options with published-game counts: `genres`, `platforms`, `play_styles`, `players` |
 | POST | /game/list | done | Browse. Body `{genres[], platforms[], play_styles[], players[], tag, q, sort, page, limit}`; filters take slugs, OR within a filter, AND across filters; `tag` exact (case-insensitive); `q` matches name, dev or a tag (substring); sort ∈ {popular (visit_count, default), most_liked, newest}; limit ≤ 100 (default 20). Returns `{total, items}`; items carry `liked`/`saved` for logged-in viewers |
 | GET | /game/suggest | done | ILIKE on name; [] when q is blank; top 5 by like_count as `{id, slug, name, dev, banner, genre}` |
-| GET | /game/:id | done | Game detail. Does **not** count a view; the web calls `/game/:id/event?type=view` once per page load |
-| GET | /game/:id/related | done | Related by tags overlap, excludes self |
+| GET | /game/:id | done | Game detail by id **or slug**; published only (404 otherwise). Adds genres, platforms, play_styles, `players_label`, `updated_at`, `owner {id, display_name, photo_url}`, and `liked`/`saved` for logged-in viewers. Does **not** count a view; the web calls `/game/:id/event?type=view` once per page load |
+| GET | /game/:id/related | done | Up to 5 published games sharing a tag or genre: most shared tags first, then shared genres, then likes; never padded with unrelated games; `liked`/`saved` for viewers |
 | POST | /game/:id/event | done | `?type=view` (default) or `play`. Logs into `game_events`; repeats by the same viewer within 30 min are ignored. A new view also increments visit_count. 400 `invalid_event` for other types |
 
 ---
@@ -82,7 +82,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
 | GET | /game/:id/comments | done | Public (OptionalAuth so `liked`/`is_own` are personalized when cookie present); `sort=newest\|top`, `page`, `limit` (default 20, max 100); envelope `{count, items}` |
-| POST | /game/:id/comments | done | Authed; body `{content, anonymous}`; content 1–500 chars; 201 + `CommentResponse`; 404 if game missing |
+| POST | /game/:id/comments | done | Members and guests (guests are always anonymous, D32; rate-limited 6/min); body `{content, anonymous}`; content 1–500 chars; 201 + `CommentResponse`; 404 if game missing |
 | DELETE | /comment/:id | done | Authed, author-only (403 if not author); 204 |
 | PUT | /comment/:id/like | done | Authed; atomic INSERT comment_like + like_count++ in tx; 204 |
 | DELETE | /comment/:id/like | done | Authed; atomic DELETE comment_like + GREATEST(like_count-1,0) in tx; 204 |

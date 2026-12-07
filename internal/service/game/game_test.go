@@ -141,8 +141,8 @@ func TestGetGame_Published(t *testing.T) {
 			return game, nil
 		},
 	}
-	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	resp, err := svc.GetGame(context.Background(), validUUID)
+	svc := gamesvc.New(repo, &mockSessionRepo{}, &fakeQuerier{})
+	resp, err := svc.GetGame(context.Background(), validUUID, pgtype.UUID{})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -161,7 +161,7 @@ func TestGetGame_NotFound(t *testing.T) {
 		},
 	}
 	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	_, err := svc.GetGame(context.Background(), validUUID)
+	_, err := svc.GetGame(context.Background(), validUUID, pgtype.UUID{})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -181,7 +181,7 @@ func TestGetGame_NotPublished(t *testing.T) {
 		},
 	}
 	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	_, err := svc.GetGame(context.Background(), validUUID)
+	_, err := svc.GetGame(context.Background(), validUUID, pgtype.UUID{})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -194,16 +194,29 @@ func TestGetGame_NotPublished(t *testing.T) {
 func TestGetGame_InvalidUUID(t *testing.T) {
 	repo := &mockGameRepo{}
 	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	_, err := svc.GetGame(context.Background(), "not-a-uuid")
+	_, err := svc.GetGame(context.Background(), "not-a-uuid", pgtype.UUID{})
 	if err == nil {
 		t.Fatal("expected error for invalid UUID, got nil")
 	}
 }
 
-// fakeQuerier implements only the sqlc queries RecordEvent uses.
+// fakeQuerier implements only the sqlc queries these tests reach.
 type fakeQuerier struct {
 	sqlcgen.Querier
-	recordFn func(ctx context.Context, p sqlcgen.RecordGameEventParams) (int64, error)
+	recordFn  func(ctx context.Context, p sqlcgen.RecordGameEventParams) (int64, error)
+	relatedFn func(ctx context.Context, p sqlcgen.GetRelatedGamesRankedParams) ([]sqlcgen.GetRelatedGamesRankedRow, error)
+}
+
+func (f *fakeQuerier) GetPlayerCountBySlug(_ context.Context, slug string) (sqlcgen.GetPlayerCountBySlugRow, error) {
+	return sqlcgen.GetPlayerCountBySlugRow{Slug: slug, Name: "1 Player"}, nil
+}
+
+func (f *fakeQuerier) GetUserByID(_ context.Context, id pgtype.UUID) (sqlcgen.User, error) {
+	return sqlcgen.User{ID: id, DisplayName: "Dev Co"}, nil
+}
+
+func (f *fakeQuerier) GetRelatedGamesRanked(ctx context.Context, p sqlcgen.GetRelatedGamesRankedParams) ([]sqlcgen.GetRelatedGamesRankedRow, error) {
+	return f.relatedFn(ctx, p)
 }
 
 func (f *fakeQuerier) RecordGameEvent(ctx context.Context, p sqlcgen.RecordGameEventParams) (int64, error) {
@@ -291,12 +304,19 @@ func TestRelatedGames_Success(t *testing.T) {
 		getByIDFunc: func(_ context.Context, _ pgtype.UUID) (sqlcgen.Game, error) {
 			return game, nil
 		},
-		getRelatedFunc: func(_ context.Context, _ pgtype.UUID, _ []string) ([]sqlcgen.Game, error) {
-			return related, nil
-		},
 	}
-	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	resp, err := svc.RelatedGames(context.Background(), validUUID)
+	q := &fakeQuerier{relatedFn: func(_ context.Context, p sqlcgen.GetRelatedGamesRankedParams) ([]sqlcgen.GetRelatedGamesRankedRow, error) {
+		if len(p.Tags) != 2 || p.RowLimit != 5 {
+			t.Errorf("unexpected params %+v", p)
+		}
+		rows := make([]sqlcgen.GetRelatedGamesRankedRow, 0, len(related))
+		for _, g := range related {
+			rows = append(rows, sqlcgen.GetRelatedGamesRankedRow{Game: g})
+		}
+		return rows, nil
+	}}
+	svc := gamesvc.New(repo, &mockSessionRepo{}, q)
+	resp, err := svc.RelatedGames(context.Background(), validUUID, pgtype.UUID{})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -314,7 +334,7 @@ func TestRelatedGames_NotPublished(t *testing.T) {
 		},
 	}
 	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	_, err := svc.RelatedGames(context.Background(), validUUID)
+	_, err := svc.RelatedGames(context.Background(), validUUID, pgtype.UUID{})
 	var ae *domain.AppError
 	if !errors.As(err, &ae) || ae.Code != 404 {
 		t.Errorf("expected 404, got %v", err)
@@ -328,5 +348,36 @@ func TestList_DefaultsApplied(t *testing.T) {
 	req := gamedto.ListRequest{}
 	if req.Limit != 0 {
 		t.Error("expected zero limit in empty request")
+	}
+}
+
+type slugRepo struct {
+	mockGameRepo
+	game    sqlcgen.Game
+	gotSlug string
+}
+
+func (r *slugRepo) GetBySlug(_ context.Context, slug string) (sqlcgen.Game, error) {
+	r.gotSlug = slug
+	return r.game, nil
+}
+
+func TestGetGame_BySlugWithOwnerAndPlayers(t *testing.T) {
+	repo := &slugRepo{game: publishedGame(validUUID, nil)}
+	resp, err := gamesvc.New(repo, &mockSessionRepo{}, &fakeQuerier{}).GetGame(context.Background(), " Test-Game ", pgtype.UUID{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.gotSlug != "test-game" {
+		t.Errorf("slug not normalised: %q", repo.gotSlug)
+	}
+	if resp.Owner == nil || resp.Owner.DisplayName != "Dev Co" {
+		t.Errorf("owner missing: %+v", resp.Owner)
+	}
+	if resp.PlayersLabel != "1 Player" {
+		t.Errorf("players label = %q", resp.PlayersLabel)
+	}
+	if resp.Liked != nil {
+		t.Error("guests must not get liked/saved")
 	}
 }

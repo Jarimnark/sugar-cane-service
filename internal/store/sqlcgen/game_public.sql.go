@@ -162,6 +162,76 @@ func (q *Queries) GetRelatedGames(ctx context.Context, arg GetRelatedGamesParams
 	return items, nil
 }
 
+const getRelatedGamesRanked = `-- name: GetRelatedGamesRanked :many
+SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url FROM games g
+CROSS JOIN LATERAL (
+  SELECT cardinality(ARRAY(SELECT lower(t) FROM unnest(g.tags) t
+                           INTERSECT SELECT lower(t) FROM unnest($1::text[]) t)) AS shared_tags,
+         (SELECT count(*) FROM game_genres a JOIN game_genres b ON b.genre_id = a.genre_id
+          WHERE a.game_id = g.id AND b.game_id = $2::uuid) AS shared_genres
+) s
+WHERE g.status = 'published' AND g.id <> $2::uuid
+  AND (s.shared_tags > 0 OR s.shared_genres > 0)
+ORDER BY s.shared_tags DESC, s.shared_genres DESC, g.like_count DESC, g.id
+LIMIT $3::int
+`
+
+type GetRelatedGamesRankedParams struct {
+	Tags     []string    `json:"tags"`
+	GameID   pgtype.UUID `json:"game_id"`
+	RowLimit int32       `json:"row_limit"`
+}
+
+type GetRelatedGamesRankedRow struct {
+	Game Game `json:"game"`
+}
+
+// Games that share a tag or a genre with this one: most shared tags first,
+// then most shared genres, then likes. Unrelated games are never padded in.
+func (q *Queries) GetRelatedGamesRanked(ctx context.Context, arg GetRelatedGamesRankedParams) ([]GetRelatedGamesRankedRow, error) {
+	rows, err := q.db.Query(ctx, getRelatedGamesRanked, arg.Tags, arg.GameID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRelatedGamesRankedRow
+	for rows.Next() {
+		var i GetRelatedGamesRankedRow
+		if err := rows.Scan(
+			&i.Game.ID,
+			&i.Game.OwnerID,
+			&i.Game.Slug,
+			&i.Game.Name,
+			&i.Game.LinkWeb,
+			&i.Game.LinkAndroid,
+			&i.Game.LinkIos,
+			&i.Game.Domain,
+			&i.Game.Dev,
+			&i.Game.Pitch,
+			&i.Game.Description,
+			&i.Game.Bg,
+			&i.Game.Players,
+			&i.Game.Tags,
+			&i.Game.Status,
+			&i.Game.LikeCount,
+			&i.Game.VisitCount,
+			&i.Game.Badge,
+			&i.Game.CreatedAt,
+			&i.Game.UpdatedAt,
+			&i.Game.VideoLinks,
+			&i.Game.Screenshots,
+			&i.Game.BannerUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const incrementVisitCount = `-- name: IncrementVisitCount :exec
 UPDATE games SET visit_count = visit_count + 1 WHERE id = $1
 `

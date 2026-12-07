@@ -41,6 +41,7 @@ func ToResponse(g sqlcgen.Game) gamedto.GameResponse {
 		LikeCount:   g.LikeCount,
 		VisitCount:  g.VisitCount,
 		CreatedAt:   g.CreatedAt.Time,
+		UpdatedAt:   g.UpdatedAt.Time,
 		VideoLinks:  g.VideoLinks,
 		Screenshots: g.Screenshots,
 	}

@@ -51,6 +51,9 @@ type Querier interface {
 	GetPlayStyleBySlug(ctx context.Context, slug string) (GetPlayStyleBySlugRow, error)
 	GetPlayerCountBySlug(ctx context.Context, slug string) (GetPlayerCountBySlugRow, error)
 	GetRelatedGames(ctx context.Context, arg GetRelatedGamesParams) ([]Game, error)
+	// Games that share a tag or a genre with this one: most shared tags first,
+	// then most shared genres, then likes. Unrelated games are never padded in.
+	GetRelatedGamesRanked(ctx context.Context, arg GetRelatedGamesRankedParams) ([]GetRelatedGamesRankedRow, error)
 	GetSession(ctx context.Context, id string) (Session, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)

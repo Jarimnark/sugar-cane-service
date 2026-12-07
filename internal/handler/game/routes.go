@@ -76,7 +76,8 @@ func (h *Handler) Suggest(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) GetGame(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	resp, err := h.svc.GetGame(r.Context(), id)
+	viewer, _ := appmw.UserIDFromCtx(r.Context())
+	resp, err := h.svc.GetGame(r.Context(), id, viewer)
 	if err != nil {
 		httputil.RespondError(w, err)
 		return
@@ -86,7 +87,8 @@ func (h *Handler) GetGame(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) RelatedGames(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	resp, err := h.svc.RelatedGames(r.Context(), id)
+	viewer, _ := appmw.UserIDFromCtx(r.Context())
+	resp, err := h.svc.RelatedGames(r.Context(), id, viewer)
 	if err != nil {
 		httputil.RespondError(w, err)
 		return

@@ -314,45 +314,95 @@ func (s *svc) Suggest(ctx context.Context, q string) ([]gamedto.SuggestItem, err
 	return out, nil
 }
 
-func (s *svc) GetGame(ctx context.Context, id string) (*gamedto.GameResponse, error) {
-	uid, err := parseRequiredUUID(id)
+const relatedSize = 5
+
+// publishedGame finds a published game by ID or slug; drafts are not found.
+func (s *svc) publishedGame(ctx context.Context, idOrSlug string) (sqlcgen.Game, error) {
+	var (
+		game sqlcgen.Game
+		err  error
+	)
+	if uid, perr := parseRequiredUUID(idOrSlug); perr == nil {
+		game, err = s.games.GetByID(ctx, uid)
+	} else {
+		game, err = s.games.GetBySlug(ctx, strings.ToLower(strings.TrimSpace(idOrSlug)))
+	}
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && game.Status != "published") {
+		return sqlcgen.Game{}, domain.NotFound("game not found")
+	}
 	if err != nil {
-		return nil, err
+		return sqlcgen.Game{}, domain.Internal(fmt.Errorf("find game: %w", err))
 	}
-	game, err := s.games.GetByID(ctx, uid)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, domain.NotFound("game not found")
-		}
-		return nil, domain.Internal(fmt.Errorf("GetGame: %w", err))
-	}
-	if game.Status != "published" {
-		return nil, domain.NotFound("game not found")
-	}
-	resp := gamemap.ToResponse(game)
-	return &resp, nil
+	return game, nil
 }
 
-func (s *svc) RelatedGames(ctx context.Context, id string) ([]gamedto.GameResponse, error) {
-	uid, err := parseRequiredUUID(id)
+func (s *svc) GetGame(ctx context.Context, idOrSlug string, viewer pgtype.UUID) (*gamedto.GameResponse, error) {
+	game, err := s.publishedGame(ctx, idOrSlug)
 	if err != nil {
 		return nil, err
 	}
-	game, err := s.games.GetByID(ctx, uid)
+	genres, err := s.games.GetGenres(ctx, game.ID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, domain.NotFound("game not found")
+		return nil, domain.Internal(fmt.Errorf("GetGame genres: %w", err))
+	}
+	platforms, err := s.games.GetPlatforms(ctx, game.ID)
+	if err != nil {
+		return nil, domain.Internal(fmt.Errorf("GetGame platforms: %w", err))
+	}
+	styles, err := s.games.GetPlayStyles(ctx, game.ID)
+	if err != nil {
+		return nil, domain.Internal(fmt.Errorf("GetGame play styles: %w", err))
+	}
+	resp := gamemap.ToResponseWithDetails(game, genres, platforms, styles)
+
+	if game.Players.Valid && game.Players.String != "" {
+		pc, err := s.q.GetPlayerCountBySlug(ctx, game.Players.String)
+		switch {
+		case err == nil:
+			resp.PlayersLabel = pc.Name
+		case !errors.Is(err, pgx.ErrNoRows):
+			return nil, domain.Internal(fmt.Errorf("GetGame players: %w", err))
 		}
-		return nil, domain.Internal(fmt.Errorf("RelatedGames: %w", err))
 	}
-	if game.Status != "published" {
-		return nil, domain.NotFound("game not found")
+
+	// A deleted owner just means no profile link; the game stays visible.
+	owner, err := s.q.GetUserByID(ctx, game.OwnerID)
+	switch {
+	case err == nil:
+		resp.Owner = &gamedto.OwnerSummary{ID: owner.ID.String(), DisplayName: owner.DisplayName, PhotoURL: owner.PhotoUrl.String}
+	case !errors.Is(err, pgx.ErrNoRows):
+		return nil, domain.Internal(fmt.Errorf("GetGame owner: %w", err))
 	}
-	related, err := s.games.GetRelated(ctx, uid, game.Tags)
+
+	one := []gamedto.GameResponse{resp}
+	if err := s.applyViewerState(ctx, viewer, one); err != nil {
+		return nil, err
+	}
+	return &one[0], nil
+}
+
+func (s *svc) RelatedGames(ctx context.Context, id string, viewer pgtype.UUID) ([]gamedto.GameResponse, error) {
+	game, err := s.publishedGame(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.q.GetRelatedGamesRanked(ctx, sqlcgen.GetRelatedGamesRankedParams{
+		Tags:     game.Tags,
+		GameID:   game.ID,
+		RowLimit: relatedSize,
+	})
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("RelatedGames: %w", err))
 	}
-	return gamemap.ToResponses(related), nil
+	games := make([]sqlcgen.Game, 0, len(rows))
+	for _, r := range rows {
+		games = append(games, r.Game)
+	}
+	items := gamemap.ToResponses(games)
+	if err := s.applyViewerState(ctx, viewer, items); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 // RecordEvent logs a page view or a Play click. Repeats from the same viewer
