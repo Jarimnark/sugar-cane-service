@@ -81,7 +81,8 @@ type Querier interface {
 	ListPlayStyles(ctx context.Context) ([]ListPlayStylesRow, error)
 	ListPlayerCounts(ctx context.Context) ([]ListPlayerCountsRow, error)
 	ListPublishedGames(ctx context.Context) ([]Game, error)
-	ListSavedGamesByUser(ctx context.Context, userID pgtype.UUID) ([]Game, error)
+	// My list: newest save first. Games unpublished since saving are left out.
+	ListSavedGamesPage(ctx context.Context, arg ListSavedGamesPageParams) ([]ListSavedGamesPageRow, error)
 	ListUserSessions(ctx context.Context, userID pgtype.UUID) ([]Session, error)
 	PublishGame(ctx context.Context, arg PublishGameParams) (Game, error)
 	// Inserts the event unless the same viewer already recorded the same kind for

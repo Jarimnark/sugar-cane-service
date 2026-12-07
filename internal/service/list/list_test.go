@@ -56,8 +56,13 @@ func (m *mockSavedGameRepo) Remove(ctx context.Context, userID, gameID pgtype.UU
 	return m.removeFn(ctx, userID, gameID)
 }
 
-func (m *mockSavedGameRepo) ListByUser(ctx context.Context, userID pgtype.UUID) ([]sqlcgen.Game, error) {
-	return m.listByUserFn(ctx, userID)
+func (m *mockSavedGameRepo) ListPage(ctx context.Context, userID pgtype.UUID, _, _ int32) ([]sqlcgen.ListSavedGamesPageRow, error) {
+	games, err := m.listByUserFn(ctx, userID)
+	rows := make([]sqlcgen.ListSavedGamesPageRow, 0, len(games))
+	for _, g := range games {
+		rows = append(rows, sqlcgen.ListSavedGamesPageRow{Game: g, Liked: true, Total: int32(len(games))})
+	}
+	return rows, err
 }
 
 // --- helpers ---
@@ -103,12 +108,16 @@ func TestGetMyList_ReturnsMappedGames(t *testing.T) {
 	}
 	svc := newNoTxSvc(&mockLikeRepo{}, saved)
 
-	result, err := svc.GetMyList(context.Background(), testUserID)
+	result, err := svc.GetMyList(context.Background(), testUserID, 1, 20)
 	require.NoError(t, err)
-	require.Len(t, result, 1)
-	assert.Equal(t, game.Slug, result[0].Slug)
-	assert.Equal(t, game.Name, result[0].Name)
-	assert.Equal(t, game.LikeCount, result[0].LikeCount)
+	require.Len(t, result.Items, 1)
+	assert.Equal(t, game.Slug, result.Items[0].Slug)
+	assert.Equal(t, game.Name, result.Items[0].Name)
+	assert.Equal(t, game.LikeCount, result.Items[0].LikeCount)
+	assert.Equal(t, 1, result.Total)
+	require.NotNil(t, result.Items[0].Saved)
+	assert.True(t, *result.Items[0].Saved, "everything in My list is saved")
+	assert.True(t, *result.Items[0].Liked, "liked comes from the query")
 }
 
 func TestGetMyList_EmptyList(t *testing.T) {
@@ -119,9 +128,9 @@ func TestGetMyList_EmptyList(t *testing.T) {
 	}
 	svc := newNoTxSvc(&mockLikeRepo{}, saved)
 
-	result, err := svc.GetMyList(context.Background(), testUserID)
+	result, err := svc.GetMyList(context.Background(), testUserID, 1, 20)
 	require.NoError(t, err)
-	assert.Empty(t, result)
+	assert.Empty(t, result.Items)
 }
 
 func TestGetMyList_PropagatesRepoError(t *testing.T) {
@@ -133,7 +142,7 @@ func TestGetMyList_PropagatesRepoError(t *testing.T) {
 	}
 	svc := newNoTxSvc(&mockLikeRepo{}, saved)
 
-	_, err := svc.GetMyList(context.Background(), testUserID)
+	_, err := svc.GetMyList(context.Background(), testUserID, 1, 20)
 	require.ErrorIs(t, err, wantErr)
 }
 
@@ -148,11 +157,11 @@ func TestGetMyList_DTOMapsFields(t *testing.T) {
 	}
 	svc := newNoTxSvc(&mockLikeRepo{}, saved)
 
-	result, err := svc.GetMyList(context.Background(), testUserID)
+	result, err := svc.GetMyList(context.Background(), testUserID, 1, 20)
 	require.NoError(t, err)
-	require.Len(t, result, 1)
-	assert.Equal(t, "https://example.com", result[0].LinkWeb)
-	assert.Equal(t, "top", result[0].Badge)
+	require.Len(t, result.Items, 1)
+	assert.Equal(t, "https://example.com", result.Items[0].LinkWeb)
+	assert.Equal(t, "top", result.Items[0].Badge)
 }
 
 // --- AddToList ---
@@ -247,12 +256,12 @@ func TestGetMyList_DTOIDFormat(t *testing.T) {
 	}
 	svc := newNoTxSvc(&mockLikeRepo{}, saved)
 
-	result, err := svc.GetMyList(context.Background(), testUserID)
+	result, err := svc.GetMyList(context.Background(), testUserID, 1, 20)
 	require.NoError(t, err)
-	require.Len(t, result, 1)
+	require.Len(t, result.Items, 1)
 
 	// The ID must be a valid UUID-format string.
-	var check gamedto.GameResponse = result[0]
+	var check gamedto.GameResponse = result.Items[0]
 	assert.Len(t, check.ID, 36, "ID should be a 36-char UUID string")
 	assert.Equal(t, testGameIDStr, check.ID)
 }

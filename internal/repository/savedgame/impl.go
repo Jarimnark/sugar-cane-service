@@ -38,6 +38,6 @@ func (r *repo) Remove(ctx context.Context, userID, gameID pgtype.UUID) error {
 	})
 }
 
-func (r *repo) ListByUser(ctx context.Context, userID pgtype.UUID) ([]sqlcgen.Game, error) {
-	return r.queries(ctx).ListSavedGamesByUser(ctx, userID)
+func (r *repo) ListPage(ctx context.Context, userID pgtype.UUID, limit, offset int32) ([]sqlcgen.ListSavedGamesPageRow, error) {
+	return r.queries(ctx).ListSavedGamesPage(ctx, sqlcgen.ListSavedGamesPageParams{UserID: userID, RowLimit: limit, RowOffset: offset})
 }

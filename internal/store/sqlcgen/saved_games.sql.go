@@ -39,46 +39,67 @@ func (q *Queries) InsertSavedGame(ctx context.Context, arg InsertSavedGameParams
 	return err
 }
 
-const listSavedGamesByUser = `-- name: ListSavedGamesByUser :many
-SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url FROM saved_games sg
+const listSavedGamesPage = `-- name: ListSavedGamesPage :many
+SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url, sg.saved_at,
+       EXISTS (SELECT 1 FROM game_likes l WHERE l.game_id = g.id AND l.user_id = sg.user_id) AS liked,
+       COUNT(*) OVER ()::int AS total
+FROM saved_games sg
 JOIN games g ON g.id = sg.game_id
-WHERE sg.user_id = $1
-ORDER BY sg.saved_at DESC
+WHERE sg.user_id = $1 AND g.status = 'published'
+ORDER BY sg.saved_at DESC, g.id
+LIMIT $3::int OFFSET $2::int
 `
 
-func (q *Queries) ListSavedGamesByUser(ctx context.Context, userID pgtype.UUID) ([]Game, error) {
-	rows, err := q.db.Query(ctx, listSavedGamesByUser, userID)
+type ListSavedGamesPageParams struct {
+	UserID    pgtype.UUID `json:"user_id"`
+	RowOffset int32       `json:"row_offset"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+type ListSavedGamesPageRow struct {
+	Game    Game               `json:"game"`
+	SavedAt pgtype.Timestamptz `json:"saved_at"`
+	Liked   bool               `json:"liked"`
+	Total   int32              `json:"total"`
+}
+
+// My list: newest save first. Games unpublished since saving are left out.
+func (q *Queries) ListSavedGamesPage(ctx context.Context, arg ListSavedGamesPageParams) ([]ListSavedGamesPageRow, error) {
+	rows, err := q.db.Query(ctx, listSavedGamesPage, arg.UserID, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Game
+	var items []ListSavedGamesPageRow
 	for rows.Next() {
-		var i Game
+		var i ListSavedGamesPageRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.Slug,
-			&i.Name,
-			&i.LinkWeb,
-			&i.LinkAndroid,
-			&i.LinkIos,
-			&i.Domain,
-			&i.Dev,
-			&i.Pitch,
-			&i.Description,
-			&i.Bg,
-			&i.Players,
-			&i.Tags,
-			&i.Status,
-			&i.LikeCount,
-			&i.VisitCount,
-			&i.Badge,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.VideoLinks,
-			&i.Screenshots,
-			&i.BannerUrl,
+			&i.Game.ID,
+			&i.Game.OwnerID,
+			&i.Game.Slug,
+			&i.Game.Name,
+			&i.Game.LinkWeb,
+			&i.Game.LinkAndroid,
+			&i.Game.LinkIos,
+			&i.Game.Domain,
+			&i.Game.Dev,
+			&i.Game.Pitch,
+			&i.Game.Description,
+			&i.Game.Bg,
+			&i.Game.Players,
+			&i.Game.Tags,
+			&i.Game.Status,
+			&i.Game.LikeCount,
+			&i.Game.VisitCount,
+			&i.Game.Badge,
+			&i.Game.CreatedAt,
+			&i.Game.UpdatedAt,
+			&i.Game.VideoLinks,
+			&i.Game.Screenshots,
+			&i.Game.BannerUrl,
+			&i.SavedAt,
+			&i.Liked,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

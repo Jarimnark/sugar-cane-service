@@ -59,7 +59,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 |--------|------|--------|-------|
 | PUT | /game/:id/like | done | Atomic in a tx; idempotent: like_count only moves when a like row is added |
 | DELETE | /game/:id/like | done | Atomic in a tx; idempotent: like_count only moves when a like row is removed |
-| GET | /me/list | done | Saved games ordered by saved_at DESC |
+| GET | /me/list | done | My list: `?page`, `?limit` (default 20, max 100). Returns `{total, items}`, newest save first; unpublished games are left out; every item has `saved: true` and its `liked` |
 | PUT | /me/list/:id | done | Add to saved_games (ON CONFLICT DO NOTHING) |
 | DELETE | /me/list/:id | done | Remove from saved_games |
 

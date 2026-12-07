@@ -11,5 +11,5 @@ import (
 type Repository interface {
 	Add(ctx context.Context, userID, gameID pgtype.UUID) error
 	Remove(ctx context.Context, userID, gameID pgtype.UUID) error
-	ListByUser(ctx context.Context, userID pgtype.UUID) ([]sqlcgen.Game, error)
+	ListPage(ctx context.Context, userID pgtype.UUID, limit, offset int32) ([]sqlcgen.ListSavedGamesPageRow, error)
 }

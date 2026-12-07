@@ -2,6 +2,7 @@ package listhandler
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -52,7 +53,10 @@ func (h *Handler) GetMyList(w http.ResponseWriter, r *http.Request) {
 		httputil.RespondError(w, domain.Unauthorized("not authenticated"))
 		return
 	}
-	resp, err := h.svc.GetMyList(r.Context(), userID)
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	resp, err := h.svc.GetMyList(r.Context(), userID, page, limit)
 	if err != nil {
 		httputil.RespondError(w, err)
 		return

@@ -83,12 +83,26 @@ func (s *svc) UnlikeGame(ctx context.Context, userID pgtype.UUID, gameID string)
 	return tx.Commit(ctx)
 }
 
-func (s *svc) GetMyList(ctx context.Context, userID pgtype.UUID) ([]gamedto.GameResponse, error) {
-	games, err := s.saved.ListByUser(ctx, userID)
+// GetMyList is one page of the user's saved games, newest save first. Every item
+// is saved by definition; liked comes from the same query.
+func (s *svc) GetMyList(ctx context.Context, userID pgtype.UUID, page, limit int) (*gamedto.ListResponse, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	page = max(page, 1)
+	rows, err := s.saved.ListPage(ctx, userID, int32(limit), int32((page-1)*limit))
 	if err != nil {
 		return nil, fmt.Errorf("GetMyList: %w", err)
 	}
-	return gamemap.ToResponses(games), nil
+	resp := &gamedto.ListResponse{Items: make([]gamedto.GameResponse, 0, len(rows))}
+	for _, r := range rows {
+		item := gamemap.ToResponse(r.Game)
+		liked, saved := r.Liked, true
+		item.Liked, item.Saved = &liked, &saved
+		resp.Items = append(resp.Items, item)
+		resp.Total = int(r.Total)
+	}
+	return resp, nil
 }
 
 func (s *svc) AddToList(ctx context.Context, userID pgtype.UUID, gameID string) error {
