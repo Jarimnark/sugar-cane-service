@@ -65,3 +65,9 @@ LIMIT sqlc.arg(row_limit)::int;
 SELECT * FROM games
 WHERE status = 'published' AND id != $1::uuid AND tags && $2::text[]
 ORDER BY like_count DESC LIMIT 6;
+
+-- name: ListPublishedGamesByOwner :many
+-- Developer profile: the person's published games, most liked first.
+SELECT * FROM games
+WHERE owner_id = $1 AND status = 'published'
+ORDER BY like_count DESC, created_at DESC, id;

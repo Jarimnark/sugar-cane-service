@@ -405,6 +405,37 @@ func (s *svc) RelatedGames(ctx context.Context, id string, viewer pgtype.UUID) (
 	return items, nil
 }
 
+// DeveloperProfile is a person's public page: name, photo, bio and their published games.
+// Deleted accounts and unknown ids are 404.
+func (s *svc) DeveloperProfile(ctx context.Context, userID string, viewer pgtype.UUID) (*gamedto.DeveloperProfile, error) {
+	var uid pgtype.UUID
+	if err := uid.Scan(userID); err != nil {
+		return nil, domain.NotFound("user not found")
+	}
+	u, err := s.q.GetUserByID(ctx, uid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.NotFound("user not found")
+	}
+	if err != nil {
+		return nil, domain.Internal(fmt.Errorf("DeveloperProfile: user: %w", err))
+	}
+	games, err := s.q.ListPublishedGamesByOwner(ctx, uid)
+	if err != nil {
+		return nil, domain.Internal(fmt.Errorf("DeveloperProfile: games: %w", err))
+	}
+	items := gamemap.ToResponses(games)
+	if err := s.applyViewerState(ctx, viewer, items); err != nil {
+		return nil, err
+	}
+	return &gamedto.DeveloperProfile{
+		ID:          u.ID.String(),
+		DisplayName: u.DisplayName,
+		Bio:         u.Bio.String,
+		PhotoURL:    u.PhotoUrl.String,
+		Games:       items,
+	}, nil
+}
+
 // RecordEvent logs a page view or a Play click. Repeats from the same viewer
 // within 30 minutes are ignored, so refreshes don't inflate Trending.
 // A new view also bumps the all-time visit_count used by the Popular sort.

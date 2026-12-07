@@ -83,6 +83,8 @@ type Querier interface {
 	ListPlayStyles(ctx context.Context) ([]ListPlayStylesRow, error)
 	ListPlayerCounts(ctx context.Context) ([]ListPlayerCountsRow, error)
 	ListPublishedGames(ctx context.Context) ([]Game, error)
+	// Developer profile: the person's published games, most liked first.
+	ListPublishedGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error)
 	// My list: newest save first. Games unpublished since saving are left out.
 	ListSavedGamesPage(ctx context.Context, arg ListSavedGamesPageParams) ([]ListSavedGamesPageRow, error)
 	ListUserSessions(ctx context.Context, userID pgtype.UUID) ([]Session, error)

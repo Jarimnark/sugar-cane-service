@@ -88,6 +88,15 @@ type GameResponse struct {
 }
 
 // OwnerSummary is what a game page shows about its developer.
+// DeveloperProfile is the public page of a person who publishes games.
+type DeveloperProfile struct {
+	ID          string         `json:"id"`
+	DisplayName string         `json:"display_name"`
+	Bio         string         `json:"bio,omitempty"`
+	PhotoURL    string         `json:"photo_url,omitempty"`
+	Games       []GameResponse `json:"games"`
+}
+
 type OwnerSummary struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"display_name"`

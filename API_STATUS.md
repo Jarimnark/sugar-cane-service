@@ -50,6 +50,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | GET | /game/suggest | done | ILIKE on name; [] when q is blank; top 5 by like_count as `{id, slug, name, dev, banner, genre}` |
 | GET | /game/:id | done | Game detail by id **or slug**; published only (404 otherwise). Adds genres, platforms, play_styles, `players_label`, `updated_at`, `owner {id, display_name, photo_url}`, and `liked`/`saved` for logged-in viewers. Does **not** count a view; the web calls `/game/:id/event?type=view` once per page load |
 | GET | /game/:id/related | done | Up to 5 published games sharing a tag or genre: most shared tags first, then shared genres, then likes; never padded with unrelated games; `liked`/`saved` for viewers |
+| GET | /user/:id | done | Developer profile (public): `{id, display_name, bio, photo_url, games[]}`, published games most liked first, with `liked`/`saved` for a signed-in viewer. Deleted or unknown → 404 |
 | POST | /game/:id/event | done | `?type=view` (default) or `play`. Logs into `game_events`; repeats by the same viewer within 30 min are ignored. A new view also increments visit_count. 400 `invalid_event` for other types |
 
 ---

@@ -389,3 +389,41 @@ func TestGetGame_BySlugWithOwnerAndPlayers(t *testing.T) {
 }
 
 func (m *mockGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }
+
+type profileQuerier struct {
+	fakeQuerier
+	deleted bool
+}
+
+func (q *profileQuerier) GetUserByID(_ context.Context, id pgtype.UUID) (sqlcgen.User, error) {
+	if q.deleted {
+		return sqlcgen.User{}, pgx.ErrNoRows
+	}
+	return sqlcgen.User{ID: id, DisplayName: "Nong Neko", Bio: pgtype.Text{String: "ทำเกมแมว", Valid: true}}, nil
+}
+
+func (q *profileQuerier) ListPublishedGamesByOwner(_ context.Context, owner pgtype.UUID) ([]sqlcgen.Game, error) {
+	return []sqlcgen.Game{{ID: pgtype.UUID{Bytes: [16]byte{7}, Valid: true}, OwnerID: owner, Name: "Cat Jump", Status: "published"}}, nil
+}
+
+func TestDeveloperProfile(t *testing.T) {
+	q := &profileQuerier{}
+	svc := gamesvc.New(&mockGameRepo{}, &mockSessionRepo{}, q)
+	got, err := svc.DeveloperProfile(context.Background(), "11111111-1111-1111-1111-111111111111", pgtype.UUID{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DisplayName != "Nong Neko" || got.Bio != "ทำเกมแมว" || len(got.Games) != 1 || got.Games[0].Name != "Cat Jump" {
+		t.Fatalf("unexpected profile: %+v", got)
+	}
+
+	q.deleted = true
+	_, err = svc.DeveloperProfile(context.Background(), "11111111-1111-1111-1111-111111111111", pgtype.UUID{})
+	if ae, ok := domain.AsAppError(err); !ok || ae.Code != 404 {
+		t.Fatalf("deleted account should be 404, got %v", err)
+	}
+	_, err = svc.DeveloperProfile(context.Background(), "not-a-uuid", pgtype.UUID{})
+	if ae, ok := domain.AsAppError(err); !ok || ae.Code != 404 {
+		t.Fatalf("bad id should be 404, got %v", err)
+	}
+}

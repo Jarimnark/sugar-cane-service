@@ -18,6 +18,7 @@ func (h *Handler) MountPublic(r chi.Router) {
 	r.Get("/game/suggest", h.Suggest)
 	r.Get("/game/{id}", h.GetGame)
 	r.Get("/game/{id}/related", h.RelatedGames)
+	r.Get("/user/{id}", h.DeveloperProfile)
 	r.Post("/game/{id}/event", h.RecordEvent)
 }
 
@@ -109,4 +110,14 @@ func (h *Handler) RecordEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.Respond(w, http.StatusNoContent, nil)
+}
+
+func (h *Handler) DeveloperProfile(w http.ResponseWriter, r *http.Request) {
+	viewer, _ := appmw.UserIDFromCtx(r.Context())
+	resp, err := h.svc.DeveloperProfile(r.Context(), chi.URLParam(r, "id"), viewer)
+	if err != nil {
+		httputil.RespondError(w, err)
+		return
+	}
+	httputil.Respond(w, http.StatusOK, resp)
 }

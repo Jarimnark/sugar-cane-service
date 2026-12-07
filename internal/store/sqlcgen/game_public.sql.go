@@ -342,6 +342,57 @@ func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredPa
 	return items, nil
 }
 
+const listPublishedGamesByOwner = `-- name: ListPublishedGamesByOwner :many
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games
+WHERE owner_id = $1 AND status = 'published'
+ORDER BY like_count DESC, created_at DESC, id
+`
+
+// Developer profile: the person's published games, most liked first.
+func (q *Queries) ListPublishedGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error) {
+	rows, err := q.db.Query(ctx, listPublishedGamesByOwner, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Game
+	for rows.Next() {
+		var i Game
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Slug,
+			&i.Name,
+			&i.LinkWeb,
+			&i.LinkAndroid,
+			&i.LinkIos,
+			&i.Domain,
+			&i.Dev,
+			&i.Pitch,
+			&i.Description,
+			&i.Bg,
+			&i.Players,
+			&i.Tags,
+			&i.Status,
+			&i.LikeCount,
+			&i.VisitCount,
+			&i.Badge,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.VideoLinks,
+			&i.Screenshots,
+			&i.BannerUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const suggestGames = `-- name: SuggestGames :many
 SELECT g.id, g.slug, g.name, g.dev, g.banner_url,
        COALESCE((SELECT ge.name FROM game_genres gg JOIN genres ge ON ge.id = gg.genre_id

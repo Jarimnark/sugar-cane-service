@@ -17,5 +17,6 @@ type Service interface {
 	// GetGame accepts a game ID or its slug.
 	GetGame(ctx context.Context, idOrSlug string, viewer pgtype.UUID) (*gamedto.GameResponse, error)
 	RelatedGames(ctx context.Context, id string, viewer pgtype.UUID) ([]gamedto.GameResponse, error)
+	DeveloperProfile(ctx context.Context, userID string, viewer pgtype.UUID) (*gamedto.DeveloperProfile, error)
 	RecordEvent(ctx context.Context, id, kind, viewerKey string, userID pgtype.UUID) error
 }
