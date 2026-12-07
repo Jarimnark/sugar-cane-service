@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Jarimnark/sugar-cane-service/internal/domain"
 	devsvc "github.com/Jarimnark/sugar-cane-service/internal/service/dev"
 	"github.com/Jarimnark/sugar-cane-service/internal/store/sqlcgen"
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
@@ -460,4 +461,20 @@ func TestDeleteMyGame_PropagatesRepoError(t *testing.T) {
 
 	err := svc.DeleteMyGame(context.Background(), ownerID, gameID.String())
 	require.ErrorIs(t, err, wantErr)
+}
+
+func TestCreateOrUpdateGame_Publish_ReportsMissingFields(t *testing.T) {
+	svc := devsvc.New(&mockGameRepo{}, newStubUserRepo())
+	req := gamedto.CreateOrUpdateGameRequest{
+		Slug:    "my-game",
+		Name:    "My Game",
+		Banner:  "https://example.com/banner.jpg",
+		LinkWeb: "https://example.com/play",
+	}
+	_, err := svc.CreateOrUpdateGame(context.Background(), ownerID, req, true)
+	require.Error(t, err)
+	ae, ok := domain.AsAppError(err)
+	require.True(t, ok)
+	assert.Equal(t, "publish_incomplete", ae.KindOrDefault())
+	assert.Equal(t, []string{"play_style", "genre", "platform"}, ae.Fields)
 }

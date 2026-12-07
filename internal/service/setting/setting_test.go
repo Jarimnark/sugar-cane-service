@@ -56,6 +56,7 @@ var _ userrepo.Repository = (*fakeUserRepo)(nil)
 // fakeOAuthRepo implements oauthrepo.Repository.
 type fakeOAuthRepo struct {
 	deleteByUserAndProviderFn func(ctx context.Context, userID pgtype.UUID, provider string) error
+	linked                    []string
 }
 
 func (f *fakeOAuthRepo) GetByProvider(_ context.Context, _, _ string) (sqlcgen.OauthAccount, error) {
@@ -68,7 +69,11 @@ func (f *fakeOAuthRepo) DeleteByUserAndProvider(ctx context.Context, userID pgty
 	return f.deleteByUserAndProviderFn(ctx, userID, provider)
 }
 func (f *fakeOAuthRepo) ListByUser(_ context.Context, _ pgtype.UUID) ([]sqlcgen.OauthAccount, error) {
-	panic("not needed in setting tests")
+	out := make([]sqlcgen.OauthAccount, 0, len(f.linked))
+	for _, p := range f.linked {
+		out = append(out, sqlcgen.OauthAccount{Provider: p})
+	}
+	return out, nil
 }
 
 var _ oauthrepo.Repository = (*fakeOAuthRepo)(nil)
@@ -304,6 +309,7 @@ func TestRemoveConnection_Success(t *testing.T) {
 			capturedProvider = provider
 			return nil
 		},
+		linked: []string{"google", "discord"},
 	}
 
 	svc := newSvc(nil, oauths, nil)
@@ -323,6 +329,7 @@ func TestRemoveConnection_RepoError_WrapsError(t *testing.T) {
 		deleteByUserAndProviderFn: func(_ context.Context, _ pgtype.UUID, _ string) error {
 			return repoErr
 		},
+		linked: []string{"google", "facebook"},
 	}
 
 	svc := newSvc(nil, oauths, nil)
@@ -333,5 +340,20 @@ func TestRemoveConnection_RepoError_WrapsError(t *testing.T) {
 	}
 	if !errors.Is(err, repoErr) {
 		t.Errorf("want wrapped repoErr, got %v", err)
+	}
+}
+
+func TestRemoveConnection_RefusesLastProvider(t *testing.T) {
+	oauths := &fakeOAuthRepo{
+		deleteByUserAndProviderFn: func(context.Context, pgtype.UUID, string) error {
+			t.Fatal("must not delete the last provider")
+			return nil
+		},
+		linked: []string{"google"},
+	}
+	err := newSvc(nil, oauths, nil).RemoveConnection(context.Background(), testUserID(), "google")
+	ae, ok := domain.AsAppError(err)
+	if !ok || ae.Code != 409 || ae.KindOrDefault() != "last_provider" {
+		t.Fatalf("want 409 last_provider, got %v", err)
 	}
 }

@@ -31,16 +31,16 @@ type UpdateGameRequest struct {
 // display_name when empty, and Bg is no longer user-facing (reserved for seeds).
 // Banner and PlayStyle are required at publish time; drafts may omit them.
 type CreateOrUpdateGameRequest struct {
-	ID          string   `json:"id"`
-	Slug        string   `json:"slug"         validate:"omitempty,min=2,max=255"`
-	Name        string   `json:"name"         validate:"required,min=2,max=255"`
-	Dev         string   `json:"dev"          validate:"omitempty,min=2,max=255"`
-	Pitch       string   `json:"pitch"        validate:"required,min=10"`
-	Description string   `json:"description"  validate:"required,min=10"`
-	LinkWeb     string   `json:"link_web"     validate:"omitempty,url"`
-	LinkAndroid string   `json:"link_android" validate:"omitempty,url"`
-	LinkIos     string   `json:"link_ios"     validate:"omitempty,url"`
-	Bg          string   `json:"bg"           validate:"omitempty,len=7"`
+	ID           string   `json:"id"`
+	Slug         string   `json:"slug"         validate:"omitempty,min=2,max=255"`
+	Name         string   `json:"name"         validate:"required,min=2,max=255"`
+	Dev          string   `json:"dev"          validate:"omitempty,min=2,max=255"`
+	Pitch        string   `json:"pitch"        validate:"required,min=10"`
+	Description  string   `json:"description"  validate:"required,min=10"`
+	LinkWeb      string   `json:"link_web"     validate:"omitempty,url"`
+	LinkAndroid  string   `json:"link_android" validate:"omitempty,url"`
+	LinkIos      string   `json:"link_ios"     validate:"omitempty,url"`
+	Bg           string   `json:"bg"           validate:"omitempty,len=7"`
 	Banner       string   `json:"banner"         validate:"omitempty,url"`
 	Players      string   `json:"players"        validate:"omitempty,oneof=single-player local-2p online-multiplayer"`
 	Tags         []string `json:"tags"`
@@ -52,30 +52,30 @@ type CreateOrUpdateGameRequest struct {
 }
 
 type GameResponse struct {
-	ID             string       `json:"id"`
-	OwnerID        string       `json:"owner_id"`
-	Slug           string       `json:"slug"`
-	Name           string       `json:"name"`
-	Dev            string       `json:"dev,omitempty"`
-	Pitch          string       `json:"pitch"`
-	Description    string       `json:"description"`
-	LinkWeb        string       `json:"link_web,omitempty"`
-	LinkAndroid    string       `json:"link_android,omitempty"`
-	LinkIos        string       `json:"link_ios,omitempty"`
-	Bg             string       `json:"bg,omitempty"`
-	Banner         string       `json:"banner,omitempty"`
-	PlayStyles     []OptionItem `json:"play_styles,omitempty"`
-	Players        string       `json:"players"`
-	Tags           []string     `json:"tags"`
-	Status         string       `json:"status"`
-	LikeCount      int32        `json:"like_count"`
-	VisitCount     int32        `json:"visit_count"`
-	Badge          string       `json:"badge,omitempty"`
-	CreatedAt      time.Time    `json:"created_at"`
-	Genres         []OptionItem `json:"genres,omitempty"`
-	Platforms      []OptionItem `json:"platforms,omitempty"`
-	VideoLinks     []string     `json:"video_links,omitempty"`
-	Screenshots    []string     `json:"screenshots,omitempty"`
+	ID          string       `json:"id"`
+	OwnerID     string       `json:"owner_id"`
+	Slug        string       `json:"slug"`
+	Name        string       `json:"name"`
+	Dev         string       `json:"dev,omitempty"`
+	Pitch       string       `json:"pitch"`
+	Description string       `json:"description"`
+	LinkWeb     string       `json:"link_web,omitempty"`
+	LinkAndroid string       `json:"link_android,omitempty"`
+	LinkIos     string       `json:"link_ios,omitempty"`
+	Bg          string       `json:"bg,omitempty"`
+	Banner      string       `json:"banner,omitempty"`
+	PlayStyles  []OptionItem `json:"play_styles,omitempty"`
+	Players     string       `json:"players"`
+	Tags        []string     `json:"tags"`
+	Status      string       `json:"status"`
+	LikeCount   int32        `json:"like_count"`
+	VisitCount  int32        `json:"visit_count"`
+	Badge       string       `json:"badge,omitempty"`
+	CreatedAt   time.Time    `json:"created_at"`
+	Genres      []OptionItem `json:"genres,omitempty"`
+	Platforms   []OptionItem `json:"platforms,omitempty"`
+	VideoLinks  []string     `json:"video_links,omitempty"`
+	Screenshots []string     `json:"screenshots,omitempty"`
 }
 
 type ListRequest struct {
@@ -87,10 +87,12 @@ type ListRequest struct {
 	Limit      int    `json:"limit"`
 }
 
+// HomeResponse holds the three Home rows (D14, D24): Trending = views in the
+// last 7 days, Most liked = all-time likes, New = newest published.
 type HomeResponse struct {
-	Trending []GameResponse `json:"trending"`
-	Popular  []GameResponse `json:"popular"`
-	New      []GameResponse `json:"new"`
+	Trending  []GameResponse `json:"trending"`
+	MostLiked []GameResponse `json:"most_liked"`
+	New       []GameResponse `json:"new"`
 }
 
 type MasterOptionResponse struct {

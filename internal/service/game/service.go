@@ -3,6 +3,8 @@ package gamesvc
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
 )
 
@@ -14,5 +16,5 @@ type Service interface {
 	Suggest(ctx context.Context, q string) ([]string, error)
 	GetGame(ctx context.Context, id string) (*gamedto.GameResponse, error)
 	RelatedGames(ctx context.Context, id string) ([]gamedto.GameResponse, error)
-	RecordEvent(ctx context.Context, id string, eventType string) error
+	RecordEvent(ctx context.Context, id, kind, viewerKey string, userID pgtype.UUID) error
 }

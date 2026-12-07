@@ -1,11 +1,8 @@
--- name: GetHomeTrending :many
-SELECT * FROM games WHERE status = 'published' ORDER BY visit_count DESC LIMIT 5;
-
--- name: GetHomePopular :many
-SELECT * FROM games WHERE status = 'published' ORDER BY like_count DESC LIMIT 6;
+-- name: GetHomeMostLiked :many
+SELECT * FROM games WHERE status = 'published' ORDER BY like_count DESC, created_at DESC LIMIT sqlc.arg(row_limit)::int;
 
 -- name: GetHomeNew :many
-SELECT * FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT 5;
+SELECT * FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT sqlc.arg(row_limit)::int;
 
 -- name: IncrementVisitCount :exec
 UPDATE games SET visit_count = visit_count + 1 WHERE id = $1;

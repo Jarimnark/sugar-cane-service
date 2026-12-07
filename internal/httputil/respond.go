@@ -8,6 +8,13 @@ import (
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
 )
 
+// ErrorBody is the JSON shape of every error response.
+type ErrorBody struct {
+	Error  string   `json:"error"`
+	Code   string   `json:"code"`
+	Fields []string `json:"fields,omitempty"`
+}
+
 func Respond(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -23,9 +30,9 @@ func RespondError(w http.ResponseWriter, err error) {
 		if ae.Err != nil {
 			slog.Error("app error", "error", ae.Err, "message", ae.Message)
 		}
-		Respond(w, ae.Code, map[string]string{"error": ae.Message})
+		Respond(w, ae.Code, ErrorBody{Error: ae.Message, Code: ae.KindOrDefault(), Fields: ae.Fields})
 		return
 	}
 	slog.Error("unexpected error", "error", err)
-	Respond(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
+	Respond(w, http.StatusInternalServerError, ErrorBody{Error: "internal server error", Code: "internal"})
 }

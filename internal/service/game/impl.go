@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
@@ -16,13 +17,21 @@ import (
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
 )
 
+const homeRowSize = 10
+
+// Event kinds accepted by RecordEvent.
+const (
+	EventView = "view"
+	EventPlay = "play"
+)
+
 type svc struct {
 	games    gamerepo.Repository
 	sessions sessionrepo.Repository
-	q        *sqlcgen.Queries
+	q        sqlcgen.Querier
 }
 
-func New(games gamerepo.Repository, sessions sessionrepo.Repository, q *sqlcgen.Queries) Service {
+func New(games gamerepo.Repository, sessions sessionrepo.Repository, q sqlcgen.Querier) Service {
 	return &svc{games: games, sessions: sessions, q: q}
 }
 
@@ -53,22 +62,23 @@ func parseRequiredUUID(s string) (pgtype.UUID, error) {
 }
 
 func (s *svc) Home(ctx context.Context) (*gamedto.HomeResponse, error) {
-	trending, err := s.q.GetHomeTrending(ctx)
+	// Trending gets one extra: the web shows #1 as the hero and the rest as a row.
+	trending, err := s.q.GetHomeTrendingRecent(ctx, homeRowSize+1)
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("Home trending: %w", err))
 	}
-	popular, err := s.q.GetHomePopular(ctx)
+	mostLiked, err := s.q.GetHomeMostLiked(ctx, homeRowSize)
 	if err != nil {
-		return nil, domain.Internal(fmt.Errorf("Home popular: %w", err))
+		return nil, domain.Internal(fmt.Errorf("Home most liked: %w", err))
 	}
-	newGames, err := s.q.GetHomeNew(ctx)
+	newGames, err := s.q.GetHomeNew(ctx, homeRowSize)
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("Home new: %w", err))
 	}
 	return &gamedto.HomeResponse{
-		Trending: gamemap.ToResponses(trending),
-		Popular:  gamemap.ToResponses(popular),
-		New:      gamemap.ToResponses(newGames),
+		Trending:  gamemap.ToResponses(trending),
+		MostLiked: gamemap.ToResponses(mostLiked),
+		New:       gamemap.ToResponses(newGames),
 	}, nil
 }
 
@@ -264,13 +274,43 @@ func (s *svc) RelatedGames(ctx context.Context, id string) ([]gamedto.GameRespon
 	return gamemap.ToResponses(related), nil
 }
 
-func (s *svc) RecordEvent(ctx context.Context, id string, _ string) error {
+// RecordEvent logs a page view or a Play click. Repeats from the same viewer
+// within 30 minutes are ignored, so refreshes don't inflate Trending.
+// A new view also bumps the all-time visit_count used by the Popular sort.
+func (s *svc) RecordEvent(ctx context.Context, id, kind, viewerKey string, userID pgtype.UUID) error {
 	uid, err := parseRequiredUUID(id)
 	if err != nil {
 		return err
 	}
-	if err := s.games.IncrementVisitCount(ctx, uid); err != nil {
+	if kind == "" {
+		kind = EventView
+	}
+	if kind != EventView && kind != EventPlay {
+		return domain.BadRequest("invalid event type", nil).WithKind("invalid_event")
+	}
+	if viewerKey == "" {
+		return domain.BadRequest("missing viewer", nil)
+	}
+	_, err = s.q.RecordGameEvent(ctx, sqlcgen.RecordGameEventParams{
+		GameID:    uid,
+		Kind:      kind,
+		ViewerKey: viewerKey,
+		UserID:    userID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return domain.NotFound("game not found")
+		}
 		return domain.Internal(fmt.Errorf("RecordEvent: %w", err))
+	}
+	if kind == EventView {
+		if err := s.games.IncrementVisitCount(ctx, uid); err != nil {
+			return domain.Internal(fmt.Errorf("RecordEvent visit_count: %w", err))
+		}
 	}
 	return nil
 }

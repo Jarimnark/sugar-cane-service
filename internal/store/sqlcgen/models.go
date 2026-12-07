@@ -53,6 +53,15 @@ type GameComment struct {
 	LikeCount int32              `json:"like_count"`
 }
 
+type GameEvent struct {
+	ID        int64              `json:"id"`
+	GameID    pgtype.UUID        `json:"game_id"`
+	Kind      string             `json:"kind"`
+	ViewerKey string             `json:"viewer_key"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type GameGenre struct {
 	GameID  pgtype.UUID `json:"game_id"`
 	GenreID pgtype.UUID `json:"genre_id"`

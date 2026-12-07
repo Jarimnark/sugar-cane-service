@@ -4,14 +4,20 @@
 
 Status values: `todo` · `inprogress` · `done` · `fix`
 
+## Conventions
+
+- **Errors:** every error body is `{"error": "<English message>", "code": "<snake_code>", "fields": ["json_name", ...]}`. `fields` appears on `invalid_field` (validation) and `publish_incomplete` (missing publish fields: banner, play_style, link, genre, platform). Default codes by status: bad_request, unauthorized, forbidden, not_found, conflict, too_large, rate_limited, internal.
+- **Rate limits:** all writes 60/min (burst 20) per session or IP; `POST …/comments` 6/min (burst 3). Over the limit → 429 `rate_limited` with `Retry-After`.
+- **Optional session:** public game, auth and comment routes read the session cookie when present.
+
 ---
 
 ## Auth
 
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
-| GET | /auth/:provider/start | done | OAuth redirect; state cookie (MaxAge 300) |
-| GET | /auth/:provider/callback | done | Validates state cookie, sets session cookie, redirects to FrontendURL |
+| GET | /auth/:provider/start | done | Providers: google, facebook, discord. OAuth redirect; state cookie (MaxAge 300). `?next=/path` (same-site only) is where the browser lands after login. `?link=1` from a logged-in user connects the provider to that account (Settings → Connect) |
+| GET | /auth/:provider/callback | done | Validates state, sets session cookie, redirects to FrontendURL + next; new accounts go to `/first-time?next=…`; link flow goes to `/settings?connected=<provider>`. Errors redirect to `/login?error=<code>` (or `/settings?error=`): `invalid_state`, `oauth_cancelled`, `oauth_failed`, `email_required`, `provider_in_use` |
 | GET | /auth/me | done | Returns current user profile |
 | POST | /auth/logout | done | Clears session cookie |
 
@@ -23,9 +29,9 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 |--------|------|--------|-------|
 | POST | /me/profile | done | Delegates to UpdateMe (idempotent upsert) |
 | PATCH | /me | done | Updates display name / bio |
-| GET | /me/connections | done | Lists link state for every supported OAuth provider |
+| GET | /me/connections | done | Lists link state for google, facebook, discord |
 | POST | /me/connection/:provider | done | Stub — returns BadRequest (use /auth/:provider/start) |
-| DELETE | /me/connection/:provider | done | Unlinks OAuth provider |
+| DELETE | /me/connection/:provider | done | Unlinks OAuth provider; 409 `last_provider` if it is the only one |
 | GET | /me/sessions | done | Count + list of active sessions; marks the current one |
 | DELETE | /me/sessions | done | Revokes all sessions except the one making the request |
 | DELETE | /me | done | Soft-delete: deleted_at stamp + session purge (migration 00012) |
@@ -36,14 +42,14 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
-| GET | /home | done | trending (5 by visit_count), popular (6 by like_count), new (5 by created_at) |
+| GET | /home | done | `trending` (11: views in the last 7 days from `game_events`, all-time visit_count as tie-break; web shows #1 as hero), `most_liked` (10 by like_count), `new` (10 by created_at, no time window) |
 | GET | /master-option | done | Genres + Platforms dropdown options |
 | GET | /category-detail | done | Game counts by genre and platform |
 | POST | /game/list | done | Filtered by genre_id/platform_id/q (ILIKE name); sort ∈ {popular (visit_count), most_liked (like_count), newest (default: created_at)}; paginated |
 | GET | /game/suggest | done | ILIKE search on name; returns [] when q is blank; top 10 by like_count |
-| GET | /game/:id | done | Game detail; increments visit_count |
+| GET | /game/:id | done | Game detail. Does **not** count a view; the web calls `/game/:id/event?type=view` once per page load |
 | GET | /game/:id/related | done | Related by tags overlap, excludes self |
-| POST | /game/:id/event | done | Records visit event (increments visit_count) |
+| POST | /game/:id/event | done | `?type=view` (default) or `play`. Logs into `game_events`; repeats by the same viewer within 30 min are ignored. A new view also increments visit_count. 400 `invalid_event` for other types |
 
 ---
 
@@ -64,7 +70,8 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
 | GET | /me/game | done | Lists games by owner |
-| POST | /me/game | done | id="" → create; id=UUID → update; ?publish=true publishes |
+| POST | /me/game | done | id="" → create; id=UUID → update; ?publish=true publishes. Missing publish fields → 400 `publish_incomplete` with `fields` |
+| POST | /me/game/screenshot | done | Multipart `file`, `?kind=banner\|screenshot`; jpeg/png/webp; returns `{url}` to put in `banner` / `screenshots[]` |
 | GET | /me/game/:id | done | Owner-only view; 403 if not owner |
 | DELETE | /me/game/:id | done | Owner-enforced by WHERE owner_id=$2 in SQL |
 

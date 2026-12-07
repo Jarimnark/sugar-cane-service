@@ -40,9 +40,11 @@ type Querier interface {
 	GetGameGenres(ctx context.Context, gameID pgtype.UUID) ([]GetGameGenresRow, error)
 	GetGamePlatforms(ctx context.Context, gameID pgtype.UUID) ([]GetGamePlatformsRow, error)
 	GetGamePlayStyles(ctx context.Context, gameID pgtype.UUID) ([]GetGamePlayStylesRow, error)
-	GetHomeNew(ctx context.Context) ([]Game, error)
-	GetHomePopular(ctx context.Context) ([]Game, error)
-	GetHomeTrending(ctx context.Context) ([]Game, error)
+	GetHomeMostLiked(ctx context.Context, rowLimit int32) ([]Game, error)
+	GetHomeNew(ctx context.Context, rowLimit int32) ([]Game, error)
+	// Published games ranked by views in the last 7 days; games with no recent
+	// views fall back to their all-time visit_count so the row is never empty.
+	GetHomeTrendingRecent(ctx context.Context, rowLimit int32) ([]Game, error)
 	GetOAuthAccount(ctx context.Context, arg GetOAuthAccountParams) (OauthAccount, error)
 	GetPlayStyleBySlug(ctx context.Context, slug string) (GetPlayStyleBySlugRow, error)
 	GetPlayerCountBySlug(ctx context.Context, slug string) (GetPlayerCountBySlugRow, error)
@@ -73,6 +75,9 @@ type Querier interface {
 	ListSavedGamesByUser(ctx context.Context, userID pgtype.UUID) ([]Game, error)
 	ListUserSessions(ctx context.Context, userID pgtype.UUID) ([]Session, error)
 	PublishGame(ctx context.Context, arg PublishGameParams) (Game, error)
+	// Inserts the event unless the same viewer already recorded the same kind for
+	// this game in the last 30 minutes. Returns no rows when it was a duplicate.
+	RecordGameEvent(ctx context.Context, arg RecordGameEventParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id pgtype.UUID) error
 	SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error)
 	TouchSession(ctx context.Context, id string) error

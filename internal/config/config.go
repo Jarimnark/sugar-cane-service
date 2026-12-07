@@ -6,11 +6,11 @@ import (
 )
 
 type Config struct {
-	DatabaseURL  string
-	Port         string
-	CookieDomain string
-	CookieSecure bool
-	CORSOrigin   string
+	DatabaseURL     string
+	Port            string
+	CookieDomain    string
+	CookieSecure    bool
+	CORSOrigin      string
 	S3Endpoint      string
 	S3PublicBaseURL string
 	S3Bucket        string
@@ -18,12 +18,14 @@ type Config struct {
 	S3SecretKey     string
 
 	// OAuth
-	GoogleClientID     string
-	GoogleClientSecret string
-	FacebookAppID      string
-	FacebookAppSecret  string
-	OAuthRedirectBase  string
-	FrontendURL        string
+	GoogleClientID      string
+	GoogleClientSecret  string
+	FacebookAppID       string
+	FacebookAppSecret   string
+	DiscordClientID     string
+	DiscordClientSecret string
+	OAuthRedirectBase   string
+	FrontendURL         string
 
 	// MCP endpoint (optional). Empty MCPToken = endpoint disabled.
 	MCPToken  string
@@ -68,6 +70,8 @@ func Load() (*Config, error) {
 	c.GoogleClientSecret = os.Getenv("GOOGLE_CLIENT_SECRET")
 	c.FacebookAppID = os.Getenv("FACEBOOK_APP_ID")
 	c.FacebookAppSecret = os.Getenv("FACEBOOK_APP_SECRET")
+	c.DiscordClientID = os.Getenv("DISCORD_CLIENT_ID")
+	c.DiscordClientSecret = os.Getenv("DISCORD_CLIENT_SECRET")
 
 	// Optional. When set, backend returns this base in upload URLs instead of
 	// S3Endpoint so browsers can reach objects through a public hostname

@@ -39,6 +39,9 @@ type LoginOutput struct {
 	SessionID string
 	ExpiresAt time.Time
 	User      *UserResponse
+	// IsNew is true when this login created the account; the web app then
+	// shows the first-login profile step.
+	IsNew bool
 }
 
 type SessionListItem struct {

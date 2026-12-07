@@ -59,7 +59,22 @@ func (s *svc) AddConnection(_ context.Context, _ pgtype.UUID, _ string) error {
 	return domain.BadRequest("to add an OAuth connection, redirect the user to /auth/{provider}/start", nil)
 }
 
+// RemoveConnection unlinks a provider, but never the last one: logins are
+// OAuth-only, so that would lock the user out of their own account.
 func (s *svc) RemoveConnection(ctx context.Context, userID pgtype.UUID, provider string) error {
+	accounts, err := s.oauths.ListByUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("RemoveConnection: list: %w", err)
+	}
+	others := 0
+	for _, a := range accounts {
+		if a.Provider != provider {
+			others++
+		}
+	}
+	if others == 0 {
+		return domain.Conflict("can't remove your only login method").WithKind("last_provider")
+	}
 	if err := s.oauths.DeleteByUserAndProvider(ctx, userID, provider); err != nil {
 		return fmt.Errorf("RemoveConnection: %w", err)
 	}
@@ -106,7 +121,7 @@ func userToDTO(u sqlcgen.User) *userdto.UserResponse {
 // supportedProviders is the fixed list of OAuth providers we expose on the
 // settings page. Keeps the "Not connected" rows deterministic even when the
 // user has no oauth_accounts row yet.
-var supportedProviders = []string{"google", "facebook"}
+var supportedProviders = []string{"google", "facebook", "discord"}
 
 func (s *svc) ListConnections(ctx context.Context, userID pgtype.UUID) ([]userdto.ConnectionListItem, error) {
 	accounts, err := s.oauths.ListByUser(ctx, userID)

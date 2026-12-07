@@ -6,6 +6,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/httputil"
+	appmw "github.com/Jarimnark/sugar-cane-service/internal/middleware"
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
 )
 
@@ -93,8 +94,13 @@ func (h *Handler) RelatedGames(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) RecordEvent(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	eventType := r.URL.Query().Get("type")
-	if err := h.svc.RecordEvent(r.Context(), id, eventType); err != nil {
+	kind := r.URL.Query().Get("type")
+	viewer := httputil.AnonymousViewerKey(r)
+	userID, ok := appmw.UserIDFromCtx(r.Context())
+	if ok {
+		viewer = "u:" + userID.String()
+	}
+	if err := h.svc.RecordEvent(r.Context(), id, kind, viewer, userID); err != nil {
 		httputil.RespondError(w, err)
 		return
 	}

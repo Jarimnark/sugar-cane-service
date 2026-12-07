@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -89,7 +90,7 @@ func validatePublishReady(req gamedto.CreateOrUpdateGameRequest) error {
 	if len(missing) == 0 {
 		return nil
 	}
-	return domain.BadRequest(fmt.Sprintf("cannot publish; missing: %v", missing), nil)
+	return domain.Invalid("cannot publish; missing: "+strings.Join(missing, ", "), missing, nil).WithKind("publish_incomplete")
 }
 
 func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req gamedto.CreateOrUpdateGameRequest, publish bool) (*gamedto.GameResponse, error) {

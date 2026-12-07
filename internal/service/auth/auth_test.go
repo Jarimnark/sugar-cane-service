@@ -34,6 +34,10 @@ func (m *mockUserSvc) LoginWithOAuth(ctx context.Context, provider, providerID, 
 	return m.loginWithOAuthFn(ctx, provider, providerID, email, displayName, photoURL, ip, userAgent)
 }
 
+func (m *mockUserSvc) LinkOAuth(context.Context, pgtype.UUID, string, string) error {
+	return nil
+}
+
 func (m *mockUserSvc) Logout(ctx context.Context, sessionID string) error {
 	return m.logoutFn(ctx, sessionID)
 }

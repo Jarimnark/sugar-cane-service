@@ -3,7 +3,10 @@ package authhandler
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -22,6 +25,15 @@ func (h *Handler) MountAuthed(r chi.Router) {
 	r.Post("/auth/logout", h.Logout)
 }
 
+const (
+	stateCookie = "oauth_state"
+	nextCookie  = "oauth_next"
+	linkCookie  = "oauth_link"
+)
+
+// Start begins an OAuth flow. ?next=/path is where the browser lands after
+// login. ?link=1 from a logged-in user connects the provider to that account
+// instead of logging in.
 func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
 	b := make([]byte, 16)
@@ -29,39 +41,99 @@ func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 		httputil.RespondError(w, domain.Internal(err))
 		return
 	}
-	state := hex.EncodeToString(b)
-	http.SetCookie(w, &http.Cookie{
-		Name:     "oauth_state",
-		Value:    state,
-		Path:     "/",
-		MaxAge:   300,
-		HttpOnly: true,
-		Secure:   h.cfg.CookieSecure,
-		SameSite: http.SameSiteLaxMode,
-	})
-	redirectURL, err := h.svc.OAuthStart(r.Context(), provider, state)
+	redirectURL, err := h.svc.OAuthStart(r.Context(), provider, hex.EncodeToString(b))
 	if err != nil {
 		httputil.RespondError(w, err)
 		return
+	}
+	h.setFlowCookie(w, stateCookie, hex.EncodeToString(b))
+	h.setFlowCookie(w, nextCookie, safeNext(r.URL.Query().Get("next")))
+	if _, ok := appmw.UserIDFromCtx(r.Context()); ok && r.URL.Query().Get("link") == "1" {
+		h.setFlowCookie(w, linkCookie, "1")
+	} else {
+		h.clearFlowCookie(w, linkCookie)
 	}
 	http.Redirect(w, r, redirectURL, http.StatusFound)
 }
 
+// Callback finishes the flow and always redirects back to the web app; on
+// failure it lands on /login?error=<code> so the UI can explain in Thai.
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
-	stateCookie, err := r.Cookie("oauth_state")
-	if err != nil || stateCookie.Value != r.URL.Query().Get("state") {
-		httputil.RespondError(w, domain.BadRequest("invalid OAuth state", nil))
+	next := "/"
+	if c, err := r.Cookie(nextCookie); err == nil {
+		next = safeNext(c.Value)
+	}
+	linking := false
+	if c, err := r.Cookie(linkCookie); err == nil && c.Value == "1" {
+		linking = true
+	}
+	state, err := r.Cookie(stateCookie)
+	h.clearFlowCookie(w, stateCookie)
+	h.clearFlowCookie(w, nextCookie)
+	h.clearFlowCookie(w, linkCookie)
+	if err != nil || state.Value == "" || state.Value != r.URL.Query().Get("state") {
+		h.redirectError(w, r, "invalid_state")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "oauth_state", Value: "", Path: "/", MaxAge: -1})
-	out, err := h.svc.OAuthCallback(r.Context(), provider, r.URL.Query().Get("code"), httputil.ClientIP(r), r.UserAgent())
+	code := r.URL.Query().Get("code")
+	if code == "" {
+		h.redirectError(w, r, "oauth_cancelled")
+		return
+	}
+
+	if userID, ok := appmw.UserIDFromCtx(r.Context()); ok && linking {
+		if err := h.svc.OAuthLink(r.Context(), userID, provider, code); err != nil {
+			h.redirectAppError(w, r, err, "/settings")
+			return
+		}
+		http.Redirect(w, r, h.cfg.FrontendURL+"/settings?connected="+url.QueryEscape(provider), http.StatusFound)
+		return
+	}
+
+	out, err := h.svc.OAuthCallback(r.Context(), provider, code, httputil.ClientIP(r), r.UserAgent())
 	if err != nil {
-		httputil.RespondError(w, err)
+		h.redirectAppError(w, r, err, "/login")
 		return
 	}
 	h.setSessionCookie(w, out.SessionID, out.ExpiresAt)
-	http.Redirect(w, r, h.cfg.FrontendURL, http.StatusFound)
+	if out.IsNew {
+		http.Redirect(w, r, h.cfg.FrontendURL+"/first-time?next="+url.QueryEscape(next), http.StatusFound)
+		return
+	}
+	http.Redirect(w, r, h.cfg.FrontendURL+next, http.StatusFound)
+}
+
+func (h *Handler) setFlowCookie(w http.ResponseWriter, name, value string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: name, Value: value, Path: "/", MaxAge: 300,
+		HttpOnly: true, Secure: h.cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (h *Handler) clearFlowCookie(w http.ResponseWriter, name string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1})
+}
+
+func (h *Handler) redirectError(w http.ResponseWriter, r *http.Request, code string) {
+	http.Redirect(w, r, h.cfg.FrontendURL+"/login?error="+url.QueryEscape(code), http.StatusFound)
+}
+
+func (h *Handler) redirectAppError(w http.ResponseWriter, r *http.Request, err error, page string) {
+	code := "internal"
+	if ae, ok := domain.AsAppError(err); ok {
+		code = ae.KindOrDefault()
+	}
+	slog.Warn("oauth callback failed", "error", err, "code", code)
+	http.Redirect(w, r, h.cfg.FrontendURL+page+"?error="+url.QueryEscape(code), http.StatusFound)
+}
+
+// safeNext only allows same-site paths, so ?next can't send users elsewhere.
+func safeNext(next string) string {
+	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/\\") || strings.ContainsAny(next, "\r\n") {
+		return "/"
+	}
+	return next
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {

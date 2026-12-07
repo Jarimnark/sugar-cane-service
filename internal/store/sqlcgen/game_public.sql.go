@@ -11,108 +11,60 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getHomeMostLiked = `-- name: GetHomeMostLiked :many
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY like_count DESC, created_at DESC LIMIT $1::int
+`
+
+func (q *Queries) GetHomeMostLiked(ctx context.Context, rowLimit int32) ([]Game, error) {
+	rows, err := q.db.Query(ctx, getHomeMostLiked, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Game
+	for rows.Next() {
+		var i Game
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Slug,
+			&i.Name,
+			&i.LinkWeb,
+			&i.LinkAndroid,
+			&i.LinkIos,
+			&i.Domain,
+			&i.Dev,
+			&i.Pitch,
+			&i.Description,
+			&i.Bg,
+			&i.Players,
+			&i.Tags,
+			&i.Status,
+			&i.LikeCount,
+			&i.VisitCount,
+			&i.Badge,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.VideoLinks,
+			&i.Screenshots,
+			&i.BannerUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getHomeNew = `-- name: GetHomeNew :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT 5
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY created_at DESC LIMIT $1::int
 `
 
-func (q *Queries) GetHomeNew(ctx context.Context) ([]Game, error) {
-	rows, err := q.db.Query(ctx, getHomeNew)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Game
-	for rows.Next() {
-		var i Game
-		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.Slug,
-			&i.Name,
-			&i.LinkWeb,
-			&i.LinkAndroid,
-			&i.LinkIos,
-			&i.Domain,
-			&i.Dev,
-			&i.Pitch,
-			&i.Description,
-			&i.Bg,
-			&i.Players,
-			&i.Tags,
-			&i.Status,
-			&i.LikeCount,
-			&i.VisitCount,
-			&i.Badge,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.VideoLinks,
-			&i.Screenshots,
-			&i.BannerUrl,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getHomePopular = `-- name: GetHomePopular :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY like_count DESC LIMIT 6
-`
-
-func (q *Queries) GetHomePopular(ctx context.Context) ([]Game, error) {
-	rows, err := q.db.Query(ctx, getHomePopular)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Game
-	for rows.Next() {
-		var i Game
-		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.Slug,
-			&i.Name,
-			&i.LinkWeb,
-			&i.LinkAndroid,
-			&i.LinkIos,
-			&i.Domain,
-			&i.Dev,
-			&i.Pitch,
-			&i.Description,
-			&i.Bg,
-			&i.Players,
-			&i.Tags,
-			&i.Status,
-			&i.LikeCount,
-			&i.VisitCount,
-			&i.Badge,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.VideoLinks,
-			&i.Screenshots,
-			&i.BannerUrl,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getHomeTrending = `-- name: GetHomeTrending :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE status = 'published' ORDER BY visit_count DESC LIMIT 5
-`
-
-func (q *Queries) GetHomeTrending(ctx context.Context) ([]Game, error) {
-	rows, err := q.db.Query(ctx, getHomeTrending)
+func (q *Queries) GetHomeNew(ctx context.Context, rowLimit int32) ([]Game, error) {
+	rows, err := q.db.Query(ctx, getHomeNew, rowLimit)
 	if err != nil {
 		return nil, err
 	}

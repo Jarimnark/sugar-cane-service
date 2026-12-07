@@ -108,12 +108,19 @@ func (s *svc) LoginWithOAuth(ctx context.Context, provider, providerID, email, d
 		return nil, fmt.Errorf("LoginWithOAuth: get user by email: %w", err)
 	}
 
+	isNew := false
 	if errors.Is(err, pgx.ErrNoRows) {
+		// Every account needs a unique email; providers that don't share a
+		// verified one (some Discord/Facebook users) can't sign up.
+		if email == "" {
+			return nil, domain.BadRequest("provider did not share a verified email", nil).WithKind("email_required")
+		}
 		// New user — create atomically with the oauth account row.
 		user, err = s.createOAuthUser(ctx, email, displayName, photoURL, provider, providerID)
 		if err != nil {
 			return nil, err
 		}
+		isNew = true
 	} else {
 		// Existing user — just link the new provider.
 		if _, err := s.oauths.Create(ctx, user.ID, provider, providerID); err != nil {
@@ -121,7 +128,31 @@ func (s *svc) LoginWithOAuth(ctx context.Context, provider, providerID, email, d
 		}
 	}
 
-	return s.buildLoginOutput(ctx, user, ip, userAgent)
+	out, err := s.buildLoginOutput(ctx, user, ip, userAgent)
+	if err != nil {
+		return nil, err
+	}
+	out.IsNew = isNew
+	return out, nil
+}
+
+// LinkOAuth connects a provider account to the logged-in user (Settings →
+// Connect). It never matches by email, so it can't attach to someone else.
+func (s *svc) LinkOAuth(ctx context.Context, userID pgtype.UUID, provider, providerID string) error {
+	account, err := s.oauths.GetByProvider(ctx, provider, providerID)
+	if err == nil {
+		if account.UserID == userID {
+			return nil
+		}
+		return domain.Conflict("this account is already linked to another Hopbu user").WithKind("provider_in_use")
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("LinkOAuth: get oauth account: %w", err)
+	}
+	if _, err := s.oauths.Create(ctx, userID, provider, providerID); err != nil {
+		return fmt.Errorf("LinkOAuth: create: %w", err)
+	}
+	return nil
 }
 
 func (s *svc) Logout(ctx context.Context, sessionID string) error {

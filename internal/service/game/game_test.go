@@ -200,31 +200,72 @@ func TestGetGame_InvalidUUID(t *testing.T) {
 	}
 }
 
-func TestRecordEvent_Success(t *testing.T) {
-	called := false
-	repo := &mockGameRepo{
-		incrementVisitFunc: func(_ context.Context, _ pgtype.UUID) error {
-			called = true
-			return nil
-		},
-	}
-	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	err := svc.RecordEvent(context.Background(), validUUID, "visit")
-	if err != nil {
+// fakeQuerier implements only the sqlc queries RecordEvent uses.
+type fakeQuerier struct {
+	sqlcgen.Querier
+	recordFn func(ctx context.Context, p sqlcgen.RecordGameEventParams) (int64, error)
+}
+
+func (f *fakeQuerier) RecordGameEvent(ctx context.Context, p sqlcgen.RecordGameEventParams) (int64, error) {
+	return f.recordFn(ctx, p)
+}
+
+func TestRecordEvent_ViewBumpsVisitCount(t *testing.T) {
+	bumped := false
+	repo := &mockGameRepo{incrementVisitFunc: func(context.Context, pgtype.UUID) error { bumped = true; return nil }}
+	q := &fakeQuerier{recordFn: func(_ context.Context, p sqlcgen.RecordGameEventParams) (int64, error) {
+		if p.Kind != "view" || p.ViewerKey != "a:x" {
+			t.Errorf("unexpected params %+v", p)
+		}
+		return 1, nil
+	}}
+	svc := gamesvc.New(repo, &mockSessionRepo{}, q)
+	if err := svc.RecordEvent(context.Background(), validUUID, "", "a:x", pgtype.UUID{}); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
-	if !called {
+	if !bumped {
 		t.Error("expected IncrementVisitCount to be called")
 	}
 }
 
-func TestRecordEvent_InvalidUUID(t *testing.T) {
-	repo := &mockGameRepo{}
-	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	err := svc.RecordEvent(context.Background(), "bad-uuid", "visit")
-	if err == nil {
-		t.Fatal("expected error for invalid UUID, got nil")
+func TestRecordEvent_DuplicateWithin30MinIsIgnored(t *testing.T) {
+	bumped := false
+	repo := &mockGameRepo{incrementVisitFunc: func(context.Context, pgtype.UUID) error { bumped = true; return nil }}
+	q := &fakeQuerier{recordFn: func(context.Context, sqlcgen.RecordGameEventParams) (int64, error) { return 0, pgx.ErrNoRows }}
+	svc := gamesvc.New(repo, &mockSessionRepo{}, q)
+	if err := svc.RecordEvent(context.Background(), validUUID, "view", "a:x", pgtype.UUID{}); err != nil {
+		t.Fatalf("expected no error, got %v", err)
 	}
+	if bumped {
+		t.Error("duplicate view must not bump visit_count")
+	}
+}
+
+func TestRecordEvent_PlayDoesNotBumpVisitCount(t *testing.T) {
+	bumped := false
+	repo := &mockGameRepo{incrementVisitFunc: func(context.Context, pgtype.UUID) error { bumped = true; return nil }}
+	q := &fakeQuerier{recordFn: func(context.Context, sqlcgen.RecordGameEventParams) (int64, error) { return 1, nil }}
+	svc := gamesvc.New(repo, &mockSessionRepo{}, q)
+	if err := svc.RecordEvent(context.Background(), validUUID, "play", "a:x", pgtype.UUID{}); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if bumped {
+		t.Error("play must not bump visit_count")
+	}
+}
+
+func TestRecordEvent_RejectsUnknownKind(t *testing.T) {
+	svc := gamesvc.New(&mockGameRepo{}, &mockSessionRepo{}, &fakeQuerier{})
+	err := svc.RecordEvent(context.Background(), validUUID, "click", "a:x", pgtype.UUID{})
+	ae, ok := domain.AsAppError(err)
+	if !ok || ae.Code != 400 || ae.KindOrDefault() != "invalid_event" {
+		t.Errorf("expected 400 invalid_event, got %v", err)
+	}
+}
+
+func TestRecordEvent_InvalidUUID(t *testing.T) {
+	svc := gamesvc.New(&mockGameRepo{}, &mockSessionRepo{}, &fakeQuerier{})
+	err := svc.RecordEvent(context.Background(), "bad-uuid", "view", "a:x", pgtype.UUID{})
 	var ae *domain.AppError
 	if !errors.As(err, &ae) || ae.Code != 404 {
 		t.Errorf("expected 404 AppError, got %v", err)
@@ -232,16 +273,9 @@ func TestRecordEvent_InvalidUUID(t *testing.T) {
 }
 
 func TestRecordEvent_DBError(t *testing.T) {
-	repo := &mockGameRepo{
-		incrementVisitFunc: func(_ context.Context, _ pgtype.UUID) error {
-			return errors.New("db error")
-		},
-	}
-	svc := gamesvc.New(repo, &mockSessionRepo{}, nil)
-	err := svc.RecordEvent(context.Background(), validUUID, "visit")
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
+	q := &fakeQuerier{recordFn: func(context.Context, sqlcgen.RecordGameEventParams) (int64, error) { return 0, errors.New("db error") }}
+	svc := gamesvc.New(&mockGameRepo{}, &mockSessionRepo{}, q)
+	err := svc.RecordEvent(context.Background(), validUUID, "view", "a:x", pgtype.UUID{})
 	var ae *domain.AppError
 	if !errors.As(err, &ae) || ae.Code != 500 {
 		t.Errorf("expected 500 AppError, got %v", err)

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -40,12 +41,18 @@ func NewRouter(
 		r.Handle("/mcp", mcp)
 	}
 
-	r.Route("/api/v1", func(r chi.Router) {
-		auth.MountPublic(r)
-		games.MountPublic(r)
+	// Soft limits on writes (D32: guests can post comments, so spam is capped
+	// by volume, never by content). Posting comments gets a tighter budget.
+	writes := appmw.NewRateLimiter(60, 20)
+	commentPosts := appmw.NewRateLimiter(6, 3)
 
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(writes.Limit(appmw.IsWrite))
+		r.Use(commentPosts.Limit(isCommentPost))
 		r.Group(func(r chi.Router) {
 			r.Use(appmw.OptionalAuth(sessions))
+			auth.MountPublic(r)
+			games.MountPublic(r)
 			comments.MountPublic(r)
 			comments.MountAuthed(r)
 		})
@@ -60,4 +67,8 @@ func NewRouter(
 	})
 
 	return r
+}
+
+func isCommentPost(r *http.Request) bool {
+	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments")
 }

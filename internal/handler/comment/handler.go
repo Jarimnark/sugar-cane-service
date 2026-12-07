@@ -2,15 +2,14 @@ package commenthandler
 
 import (
 	"encoding/json"
+	"github.com/Jarimnark/sugar-cane-service/internal/httputil"
 	"net/http"
-
-	"github.com/go-playground/validator/v10"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
 	commentsvc "github.com/Jarimnark/sugar-cane-service/internal/service/comment"
 )
 
-var validate = validator.New()
+var validate = httputil.NewValidator()
 
 type Handler struct {
 	svc commentsvc.Service
@@ -26,7 +25,7 @@ func decode[T any](r *http.Request) (T, error) {
 		return v, domain.BadRequest("invalid request body", err)
 	}
 	if err := validate.Struct(v); err != nil {
-		return v, domain.BadRequest(err.Error(), err)
+		return v, httputil.ValidationError(err)
 	}
 	return v, nil
 }
