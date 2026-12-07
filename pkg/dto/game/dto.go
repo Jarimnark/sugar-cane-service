@@ -81,13 +81,24 @@ type GameResponse struct {
 	Saved *bool `json:"saved,omitempty"`
 }
 
+// ListRequest is the Browse query. Filters take option slugs; several values in
+// one filter match any of them, and different filters must all match.
 type ListRequest struct {
-	Sort       string `json:"sort"`
-	GenreID    string `json:"genre_id"`
-	PlatformID string `json:"platform_id"`
-	Q          string `json:"q"`
-	Page       int    `json:"page"`
-	Limit      int    `json:"limit"`
+	Sort       string   `json:"sort"`
+	Genres     []string `json:"genres"`
+	Platforms  []string `json:"platforms"`
+	PlayStyles []string `json:"play_styles"`
+	Players    []string `json:"players"`
+	Tag        string   `json:"tag"`
+	Q          string   `json:"q"`
+	Page       int      `json:"page"`
+	Limit      int      `json:"limit"`
+}
+
+// ListResponse is one page of Browse results; Total counts every match.
+type ListResponse struct {
+	Total int            `json:"total"`
+	Items []GameResponse `json:"items"`
 }
 
 // HomeResponse holds the three Home rows (D14, D24): Trending = views in the
@@ -105,9 +116,12 @@ type MasterOptionResponse struct {
 	PlayerCounts []OptionItem `json:"player_counts"`
 }
 
+// CategoryDetailResponse holds the Browse filter options with published-game counts.
 type CategoryDetailResponse struct {
-	Genres    []CategoryItem `json:"genres"`
-	Platforms []CategoryItem `json:"platforms"`
+	Genres     []CategoryItem `json:"genres"`
+	Platforms  []CategoryItem `json:"platforms"`
+	PlayStyles []CategoryItem `json:"play_styles"`
+	Players    []CategoryItem `json:"players"`
 }
 
 type OptionItem struct {

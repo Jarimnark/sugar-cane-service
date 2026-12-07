@@ -172,71 +172,95 @@ func (q *Queries) IncrementVisitCount(ctx context.Context, id pgtype.UUID) error
 }
 
 const listGamesFiltered = `-- name: ListGamesFiltered :many
-SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url FROM games g
+SELECT g.id, g.owner_id, g.slug, g.name, g.link_web, g.link_android, g.link_ios, g.domain, g.dev, g.pitch, g.description, g.bg, g.players, g.tags, g.status, g.like_count, g.visit_count, g.badge, g.created_at, g.updated_at, g.video_links, g.screenshots, g.banner_url, COUNT(*) OVER ()::int AS total
+FROM games g
 WHERE g.status = 'published'
-  AND ($1::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM game_genres gg WHERE gg.game_id = g.id AND gg.genre_id = $1::uuid
-  ))
-  AND ($2::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM game_platforms gp WHERE gp.game_id = g.id AND gp.platform_id = $2::uuid
-  ))
-  AND ($6::text = '' OR g.name ILIKE '%' || $6::text || '%')
+  AND (cardinality($1::text[]) = 0 OR EXISTS (
+    SELECT 1 FROM game_genres gg JOIN genres ge ON ge.id = gg.genre_id
+    WHERE gg.game_id = g.id AND ge.slug = ANY ($1::text[])))
+  AND (cardinality($2::text[]) = 0 OR EXISTS (
+    SELECT 1 FROM game_platforms gp JOIN platforms pl ON pl.id = gp.platform_id
+    WHERE gp.game_id = g.id AND pl.slug = ANY ($2::text[])))
+  AND (cardinality($3::text[]) = 0 OR EXISTS (
+    SELECT 1 FROM game_play_styles gps JOIN play_styles ps ON ps.id = gps.play_style_id
+    WHERE gps.game_id = g.id AND ps.slug = ANY ($3::text[])))
+  AND (cardinality($4::text[]) = 0 OR g.players = ANY ($4::text[]))
+  AND ($5::text = '' OR EXISTS (
+    SELECT 1 FROM unnest(g.tags) t WHERE lower(t) = lower($5::text)))
+  AND ($6::text = ''
+    OR g.name ILIKE '%' || $6::text || '%'
+    OR g.dev ILIKE '%' || $6::text || '%'
+    OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || $6::text || '%'))
 ORDER BY
-  CASE WHEN $3::text = 'popular'    THEN g.visit_count END DESC NULLS LAST,
-  CASE WHEN $3::text = 'most_liked' THEN g.like_count  END DESC NULLS LAST,
-  CASE WHEN $3::text NOT IN ('popular','most_liked') THEN g.created_at END DESC NULLS LAST
-LIMIT $4::int OFFSET $5::int
+  CASE WHEN $7::text = 'popular'    THEN g.visit_count END DESC NULLS LAST,
+  CASE WHEN $7::text = 'most_liked' THEN g.like_count  END DESC NULLS LAST,
+  g.created_at DESC, g.id
+LIMIT $9::int OFFSET $8::int
 `
 
 type ListGamesFilteredParams struct {
-	Column1 pgtype.UUID `json:"column_1"`
-	Column2 pgtype.UUID `json:"column_2"`
-	Column3 string      `json:"column_3"`
-	Column4 int32       `json:"column_4"`
-	Column5 int32       `json:"column_5"`
-	Column6 string      `json:"column_6"`
+	Genres     []string `json:"genres"`
+	Platforms  []string `json:"platforms"`
+	PlayStyles []string `json:"play_styles"`
+	Players    []string `json:"players"`
+	Tag        string   `json:"tag"`
+	Q          string   `json:"q"`
+	Sort       string   `json:"sort"`
+	RowOffset  int32    `json:"row_offset"`
+	RowLimit   int32    `json:"row_limit"`
 }
 
-func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]Game, error) {
+type ListGamesFilteredRow struct {
+	Game  Game  `json:"game"`
+	Total int32 `json:"total"`
+}
+
+// Within one filter the values are OR'd; different filters are AND'ed.
+// q is already LIKE-escaped by the service.
+func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]ListGamesFilteredRow, error) {
 	rows, err := q.db.Query(ctx, listGamesFiltered,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
+		arg.Genres,
+		arg.Platforms,
+		arg.PlayStyles,
+		arg.Players,
+		arg.Tag,
+		arg.Q,
+		arg.Sort,
+		arg.RowOffset,
+		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Game
+	var items []ListGamesFilteredRow
 	for rows.Next() {
-		var i Game
+		var i ListGamesFilteredRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.Slug,
-			&i.Name,
-			&i.LinkWeb,
-			&i.LinkAndroid,
-			&i.LinkIos,
-			&i.Domain,
-			&i.Dev,
-			&i.Pitch,
-			&i.Description,
-			&i.Bg,
-			&i.Players,
-			&i.Tags,
-			&i.Status,
-			&i.LikeCount,
-			&i.VisitCount,
-			&i.Badge,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.VideoLinks,
-			&i.Screenshots,
-			&i.BannerUrl,
+			&i.Game.ID,
+			&i.Game.OwnerID,
+			&i.Game.Slug,
+			&i.Game.Name,
+			&i.Game.LinkWeb,
+			&i.Game.LinkAndroid,
+			&i.Game.LinkIos,
+			&i.Game.Domain,
+			&i.Game.Dev,
+			&i.Game.Pitch,
+			&i.Game.Description,
+			&i.Game.Bg,
+			&i.Game.Players,
+			&i.Game.Tags,
+			&i.Game.Status,
+			&i.Game.LikeCount,
+			&i.Game.VisitCount,
+			&i.Game.Badge,
+			&i.Game.CreatedAt,
+			&i.Game.UpdatedAt,
+			&i.Game.VideoLinks,
+			&i.Game.Screenshots,
+			&i.Game.BannerUrl,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

@@ -44,8 +44,8 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 |--------|------|--------|-------|
 | GET | /home | done | `trending` (11: views in the last 7 days from `game_events`, all-time visit_count as tie-break; web shows #1 as hero), `most_liked` (10 by like_count), `new` (10 by created_at, no time window). With a session, each game also has `liked` and `saved` |
 | GET | /master-option | done | Genres + Platforms dropdown options |
-| GET | /category-detail | done | Game counts by genre and platform |
-| POST | /game/list | done | Filtered by genre_id/platform_id/q (ILIKE name); sort ∈ {popular (visit_count), most_liked (like_count), newest (default: created_at)}; paginated |
+| GET | /category-detail | done | Browse filter options with published-game counts: `genres`, `platforms`, `play_styles`, `players` |
+| POST | /game/list | done | Browse. Body `{genres[], platforms[], play_styles[], players[], tag, q, sort, page, limit}`; filters take slugs, OR within a filter, AND across filters; `tag` exact (case-insensitive); `q` matches name, dev or a tag (substring); sort ∈ {popular (visit_count, default), most_liked, newest}; limit ≤ 100 (default 20). Returns `{total, items}`; items carry `liked`/`saved` for logged-in viewers |
 | GET | /game/suggest | done | ILIKE on name; [] when q is blank; top 5 by like_count as `{id, slug, name, dev, banner, genre}` |
 | GET | /game/:id | done | Game detail. Does **not** count a view; the web calls `/game/:id/event?type=view` once per page load |
 | GET | /game/:id/related | done | Related by tags overlap, excludes self |

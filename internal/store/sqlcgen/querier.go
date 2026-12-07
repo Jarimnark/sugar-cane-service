@@ -14,6 +14,8 @@ type Querier interface {
 	CountCommentsForGame(ctx context.Context, gameID pgtype.UUID) (int64, error)
 	CountGamesByGenre(ctx context.Context) ([]CountGamesByGenreRow, error)
 	CountGamesByPlatform(ctx context.Context) ([]CountGamesByPlatformRow, error)
+	CountGamesByPlayStyle(ctx context.Context) ([]CountGamesByPlayStyleRow, error)
+	CountGamesByPlayers(ctx context.Context) ([]CountGamesByPlayersRow, error)
 	CreateGame(ctx context.Context, arg CreateGameParams) (Game, error)
 	CreateOAuthAccount(ctx context.Context, arg CreateOAuthAccountParams) (OauthAccount, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
@@ -67,7 +69,9 @@ type Querier interface {
 	ListCommentsForGameNewest(ctx context.Context, arg ListCommentsForGameNewestParams) ([]ListCommentsForGameNewestRow, error)
 	ListCommentsForGameTop(ctx context.Context, arg ListCommentsForGameTopParams) ([]ListCommentsForGameTopRow, error)
 	ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error)
-	ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]Game, error)
+	// Within one filter the values are OR'd; different filters are AND'ed.
+	// q is already LIKE-escaped by the service.
+	ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]ListGamesFilteredRow, error)
 	ListGenres(ctx context.Context) ([]Genre, error)
 	ListOAuthAccountsByUser(ctx context.Context, userID pgtype.UUID) ([]OauthAccount, error)
 	ListPlatforms(ctx context.Context) ([]Platform, error)

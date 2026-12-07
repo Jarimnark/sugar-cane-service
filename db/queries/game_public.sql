@@ -19,20 +19,32 @@ WHERE g.status = 'published'
 ORDER BY g.like_count DESC LIMIT 5;
 
 -- name: ListGamesFiltered :many
-SELECT g.* FROM games g
+-- Within one filter the values are OR'd; different filters are AND'ed.
+-- q is already LIKE-escaped by the service.
+SELECT sqlc.embed(g), COUNT(*) OVER ()::int AS total
+FROM games g
 WHERE g.status = 'published'
-  AND ($1::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM game_genres gg WHERE gg.game_id = g.id AND gg.genre_id = $1::uuid
-  ))
-  AND ($2::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM game_platforms gp WHERE gp.game_id = g.id AND gp.platform_id = $2::uuid
-  ))
-  AND ($6::text = '' OR g.name ILIKE '%' || $6::text || '%')
+  AND (cardinality(sqlc.arg(genres)::text[]) = 0 OR EXISTS (
+    SELECT 1 FROM game_genres gg JOIN genres ge ON ge.id = gg.genre_id
+    WHERE gg.game_id = g.id AND ge.slug = ANY (sqlc.arg(genres)::text[])))
+  AND (cardinality(sqlc.arg(platforms)::text[]) = 0 OR EXISTS (
+    SELECT 1 FROM game_platforms gp JOIN platforms pl ON pl.id = gp.platform_id
+    WHERE gp.game_id = g.id AND pl.slug = ANY (sqlc.arg(platforms)::text[])))
+  AND (cardinality(sqlc.arg(play_styles)::text[]) = 0 OR EXISTS (
+    SELECT 1 FROM game_play_styles gps JOIN play_styles ps ON ps.id = gps.play_style_id
+    WHERE gps.game_id = g.id AND ps.slug = ANY (sqlc.arg(play_styles)::text[])))
+  AND (cardinality(sqlc.arg(players)::text[]) = 0 OR g.players = ANY (sqlc.arg(players)::text[]))
+  AND (sqlc.arg(tag)::text = '' OR EXISTS (
+    SELECT 1 FROM unnest(g.tags) t WHERE lower(t) = lower(sqlc.arg(tag)::text)))
+  AND (sqlc.arg(q)::text = ''
+    OR g.name ILIKE '%' || sqlc.arg(q)::text || '%'
+    OR g.dev ILIKE '%' || sqlc.arg(q)::text || '%'
+    OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || sqlc.arg(q)::text || '%'))
 ORDER BY
-  CASE WHEN $3::text = 'popular'    THEN g.visit_count END DESC NULLS LAST,
-  CASE WHEN $3::text = 'most_liked' THEN g.like_count  END DESC NULLS LAST,
-  CASE WHEN $3::text NOT IN ('popular','most_liked') THEN g.created_at END DESC NULLS LAST
-LIMIT $4::int OFFSET $5::int;
+  CASE WHEN sqlc.arg(sort)::text = 'popular'    THEN g.visit_count END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'most_liked' THEN g.like_count  END DESC NULLS LAST,
+  g.created_at DESC, g.id
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
 
 -- name: GetRelatedGames :many
 SELECT * FROM games

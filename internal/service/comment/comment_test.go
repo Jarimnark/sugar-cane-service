@@ -71,11 +71,11 @@ func (m *mockCommentRepo) DecrementLikeCount(_ context.Context, _ pgtype.UUID) e
 // --- helpers ---
 
 var (
-	testGameID   = pgtype.UUID{Bytes: [16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, Valid: true}
-	testGameIDS  = "01020304-0506-0708-090a-0b0c0d0e0f10"
-	testOwnerID  = pgtype.UUID{Bytes: [16]byte{32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32}, Valid: true}
-	testUserID   = pgtype.UUID{Bytes: [16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, Valid: true}
-	testUserIDS  = "100f0e0d-0c0b-0a09-0807-060504030201"
+	testGameID     = pgtype.UUID{Bytes: [16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, Valid: true}
+	testGameIDS    = "01020304-0506-0708-090a-0b0c0d0e0f10"
+	testOwnerID    = pgtype.UUID{Bytes: [16]byte{32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32}, Valid: true}
+	testUserID     = pgtype.UUID{Bytes: [16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, Valid: true}
+	testUserIDS    = "100f0e0d-0c0b-0a09-0807-060504030201"
 	testCommentID  = pgtype.UUID{Bytes: [16]byte{99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99}, Valid: true}
 	testCommentIDS = "63636363-6363-6363-6363-636363636363"
 	testCreatedAt  = pgtype.Timestamptz{Time: time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC), Valid: true}
@@ -116,17 +116,17 @@ func TestList_GameNotFound_Returns404(t *testing.T) {
 func TestList_Newest_MapsRows(t *testing.T) {
 	rows := []sqlcgen.ListCommentsForGameNewestRow{
 		{
-			ID:          testCommentID,
-			GameID:      testGameID,
-			UserID:      testUserID,
-			Content:     "hi",
-			Anonymous:   false,
-			LikeCount:   7,
-			CreatedAt:   testCreatedAt,
-			AuthorName:  "Alice",
+			ID:             testCommentID,
+			GameID:         testGameID,
+			UserID:         testUserID,
+			Content:        "hi",
+			Anonymous:      false,
+			LikeCount:      7,
+			CreatedAt:      testCreatedAt,
+			AuthorName:     "Alice",
 			AuthorPhotoUrl: pgtype.Text{String: "https://x/img.png", Valid: true},
-			GameOwnerID: testOwnerID,
-			Liked:       true,
+			GameOwnerID:    testOwnerID,
+			Liked:          true,
 		},
 	}
 	repo := &mockCommentRepo{
@@ -161,17 +161,17 @@ func TestList_Newest_MapsRows(t *testing.T) {
 func TestList_Anonymous_SuppressesIdentity(t *testing.T) {
 	rows := []sqlcgen.ListCommentsForGameNewestRow{
 		{
-			ID:          testCommentID,
-			GameID:      testGameID,
-			UserID:      testUserID,
-			Content:     "secret",
-			Anonymous:   true,
-			LikeCount:   0,
-			CreatedAt:   testCreatedAt,
-			AuthorName:  "Alice",
+			ID:             testCommentID,
+			GameID:         testGameID,
+			UserID:         testUserID,
+			Content:        "secret",
+			Anonymous:      true,
+			LikeCount:      0,
+			CreatedAt:      testCreatedAt,
+			AuthorName:     "Alice",
 			AuthorPhotoUrl: pgtype.Text{String: "https://x/img.png", Valid: true},
-			GameOwnerID: testUserID, // even if the author is the owner
-			Liked:       false,
+			GameOwnerID:    testUserID, // even if the author is the owner
+			Liked:          false,
 		},
 	}
 	repo := &mockCommentRepo{
@@ -320,16 +320,16 @@ func TestCreate_ReturnsMappedResponse(t *testing.T) {
 		CreatedAt: testCreatedAt,
 	}
 	author := sqlcgen.GetCommentWithAuthorRow{
-		ID:          testCommentID,
-		GameID:      testGameID,
-		UserID:      testUserID,
-		Content:     "hello",
-		Anonymous:   false,
-		LikeCount:   0,
-		CreatedAt:   testCreatedAt,
-		AuthorName:  "Alice",
+		ID:             testCommentID,
+		GameID:         testGameID,
+		UserID:         testUserID,
+		Content:        "hello",
+		Anonymous:      false,
+		LikeCount:      0,
+		CreatedAt:      testCreatedAt,
+		AuthorName:     "Alice",
 		AuthorPhotoUrl: pgtype.Text{String: "https://x/me.png", Valid: true},
-		GameOwnerID: testOwnerID,
+		GameOwnerID:    testOwnerID,
 	}
 	repo := &mockCommentRepo{
 		gameExistsFn: func(_ context.Context, _ pgtype.UUID) (bool, error) { return true, nil },
@@ -356,16 +356,16 @@ func TestCreate_ReturnsMappedResponse(t *testing.T) {
 
 func TestCreate_Anonymous_SuppressesAuthor(t *testing.T) {
 	author := sqlcgen.GetCommentWithAuthorRow{
-		ID:          testCommentID,
-		GameID:      testGameID,
-		UserID:      testUserID,
-		Content:     "secret",
-		Anonymous:   true,
-		LikeCount:   0,
-		CreatedAt:   testCreatedAt,
-		AuthorName:  "Alice",
+		ID:             testCommentID,
+		GameID:         testGameID,
+		UserID:         testUserID,
+		Content:        "secret",
+		Anonymous:      true,
+		LikeCount:      0,
+		CreatedAt:      testCreatedAt,
+		AuthorName:     "Alice",
 		AuthorPhotoUrl: pgtype.Text{String: "https://x/me.png", Valid: true},
-		GameOwnerID: testUserID,
+		GameOwnerID:    testUserID,
 	}
 	repo := &mockCommentRepo{
 		gameExistsFn: func(_ context.Context, _ pgtype.UUID) (bool, error) { return true, nil },

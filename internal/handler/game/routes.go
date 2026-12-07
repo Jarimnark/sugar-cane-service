@@ -55,7 +55,8 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		httputil.RespondError(w, err)
 		return
 	}
-	resp, err := h.svc.List(r.Context(), req)
+	viewer, _ := appmw.UserIDFromCtx(r.Context())
+	resp, err := h.svc.List(r.Context(), req, viewer)
 	if err != nil {
 		httputil.RespondError(w, err)
 		return

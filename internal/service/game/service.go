@@ -12,7 +12,7 @@ type Service interface {
 	Home(ctx context.Context, viewer pgtype.UUID) (*gamedto.HomeResponse, error)
 	MasterOption(ctx context.Context) (*gamedto.MasterOptionResponse, error)
 	CategoryDetail(ctx context.Context) (*gamedto.CategoryDetailResponse, error)
-	List(ctx context.Context, req gamedto.ListRequest) ([]gamedto.GameResponse, error)
+	List(ctx context.Context, req gamedto.ListRequest, viewer pgtype.UUID) (*gamedto.ListResponse, error)
 	Suggest(ctx context.Context, q string) ([]gamedto.SuggestItem, error)
 	GetGame(ctx context.Context, id string) (*gamedto.GameResponse, error)
 	RelatedGames(ctx context.Context, id string) ([]gamedto.GameResponse, error)

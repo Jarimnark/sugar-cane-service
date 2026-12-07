@@ -201,72 +201,98 @@ func (s *svc) CategoryDetail(ctx context.Context) (*gamedto.CategoryDetailRespon
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("CategoryDetail platforms: %w", err))
 	}
-
-	genreItems := make([]gamedto.CategoryItem, 0, len(genres))
-	for _, g := range genres {
-		genreItems = append(genreItems, gamedto.CategoryItem{
-			ID:        g.ID.String(),
-			Name:      g.Name,
-			Slug:      g.Slug,
-			GameCount: int(g.GameCount),
-		})
+	styles, err := s.q.CountGamesByPlayStyle(ctx)
+	if err != nil {
+		return nil, domain.Internal(fmt.Errorf("CategoryDetail play styles: %w", err))
+	}
+	players, err := s.q.CountGamesByPlayers(ctx)
+	if err != nil {
+		return nil, domain.Internal(fmt.Errorf("CategoryDetail players: %w", err))
 	}
 
-	platformItems := make([]gamedto.CategoryItem, 0, len(platforms))
-	for _, p := range platforms {
-		platformItems = append(platformItems, gamedto.CategoryItem{
-			ID:        p.ID.String(),
-			Name:      p.Name,
-			Slug:      p.Slug,
-			GameCount: int(p.GameCount),
-		})
+	resp := &gamedto.CategoryDetailResponse{
+		Genres:     make([]gamedto.CategoryItem, 0, len(genres)),
+		Platforms:  make([]gamedto.CategoryItem, 0, len(platforms)),
+		PlayStyles: make([]gamedto.CategoryItem, 0, len(styles)),
+		Players:    make([]gamedto.CategoryItem, 0, len(players)),
 	}
-
-	return &gamedto.CategoryDetailResponse{
-		Genres:    genreItems,
-		Platforms: platformItems,
-	}, nil
+	for _, r := range genres {
+		resp.Genres = append(resp.Genres, categoryItem(r.ID, r.Name, r.Slug, r.GameCount))
+	}
+	for _, r := range platforms {
+		resp.Platforms = append(resp.Platforms, categoryItem(r.ID, r.Name, r.Slug, r.GameCount))
+	}
+	for _, r := range styles {
+		resp.PlayStyles = append(resp.PlayStyles, categoryItem(r.ID, r.Name, r.Slug, r.GameCount))
+	}
+	for _, r := range players {
+		resp.Players = append(resp.Players, categoryItem(r.ID, r.Name, r.Slug, r.GameCount))
+	}
+	return resp, nil
 }
 
-func (s *svc) List(ctx context.Context, req gamedto.ListRequest) ([]gamedto.GameResponse, error) {
+func categoryItem(id pgtype.UUID, name, slug string, count int32) gamedto.CategoryItem {
+	return gamedto.CategoryItem{ID: id.String(), Name: name, Slug: slug, GameCount: int(count)}
+}
+
+// likeEscaper makes user search text match literally inside ILIKE '%…%'.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+func (s *svc) List(ctx context.Context, req gamedto.ListRequest, viewer pgtype.UUID) (*gamedto.ListResponse, error) {
 	limit := req.Limit
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	page := req.Page
-	if page < 1 {
-		page = 1
-	}
-	offset := (page - 1) * limit
+	page := max(req.Page, 1)
 
 	sort := req.Sort
 	switch sort {
 	case "popular", "most_liked", "newest":
 	default:
-		sort = "newest"
+		sort = "popular"
 	}
 
-	genreID, err := parseOptionalUUID(req.GenreID)
-	if err != nil {
-		return nil, err
-	}
-	platformID, err := parseOptionalUUID(req.PlatformID)
-	if err != nil {
-		return nil, err
-	}
-
-	games, err := s.q.ListGamesFiltered(ctx, sqlcgen.ListGamesFilteredParams{
-		Column1: genreID,
-		Column2: platformID,
-		Column3: sort,
-		Column4: int32(limit),
-		Column5: int32(offset),
-		Column6: req.Q,
+	rows, err := s.q.ListGamesFiltered(ctx, sqlcgen.ListGamesFilteredParams{
+		Genres:     cleanSlugs(req.Genres),
+		Platforms:  cleanSlugs(req.Platforms),
+		PlayStyles: cleanSlugs(req.PlayStyles),
+		Players:    cleanSlugs(req.Players),
+		Tag:        strings.TrimSpace(req.Tag),
+		Q:          likeEscaper.Replace(strings.TrimSpace(req.Q)),
+		Sort:       sort,
+		RowLimit:   int32(limit),
+		RowOffset:  int32((page - 1) * limit),
 	})
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("List: %w", err))
 	}
-	return gamemap.ToResponses(games), nil
+
+	games := make([]sqlcgen.Game, 0, len(rows))
+	total := 0
+	for _, r := range rows {
+		games = append(games, r.Game)
+		total = int(r.Total)
+	}
+	items := gamemap.ToResponses(games)
+	if err := s.applyViewerState(ctx, viewer, items); err != nil {
+		return nil, err
+	}
+	return &gamedto.ListResponse{Total: total, Items: items}, nil
+}
+
+// cleanSlugs drops blanks and duplicates; never nil, so the SQL cardinality check sees an empty array.
+func cleanSlugs(in []string) []string {
+	out := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, v := range in {
+		v = strings.ToLower(strings.TrimSpace(v))
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
 }
 
 func (s *svc) Suggest(ctx context.Context, q string) ([]gamedto.SuggestItem, error) {

@@ -11,6 +11,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countGamesByPlayStyle = `-- name: CountGamesByPlayStyle :many
+SELECT ps.id, ps.name, ps.slug, COUNT(ga.id)::int AS game_count
+FROM play_styles ps
+LEFT JOIN game_play_styles gps ON gps.play_style_id = ps.id
+LEFT JOIN games ga ON ga.id = gps.game_id AND ga.status = 'published'
+GROUP BY ps.id ORDER BY ps.sort
+`
+
+type CountGamesByPlayStyleRow struct {
+	ID        pgtype.UUID `json:"id"`
+	Name      string      `json:"name"`
+	Slug      string      `json:"slug"`
+	GameCount int32       `json:"game_count"`
+}
+
+func (q *Queries) CountGamesByPlayStyle(ctx context.Context) ([]CountGamesByPlayStyleRow, error) {
+	rows, err := q.db.Query(ctx, countGamesByPlayStyle)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountGamesByPlayStyleRow
+	for rows.Next() {
+		var i CountGamesByPlayStyleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Slug,
+			&i.GameCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPlayStyleBySlug = `-- name: GetPlayStyleBySlug :one
 SELECT id, name, slug FROM play_styles WHERE slug = $1
 `

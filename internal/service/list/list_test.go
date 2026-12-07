@@ -18,10 +18,10 @@ import (
 // --- mock repos ---
 
 type mockLikeRepo struct {
-	likeFn              func(ctx context.Context, userID, gameID pgtype.UUID) error
-	unlikeFn            func(ctx context.Context, userID, gameID pgtype.UUID) error
-	incrementLikeCount  func(ctx context.Context, gameID pgtype.UUID) error
-	decrementLikeCount  func(ctx context.Context, gameID pgtype.UUID) error
+	likeFn             func(ctx context.Context, userID, gameID pgtype.UUID) error
+	unlikeFn           func(ctx context.Context, userID, gameID pgtype.UUID) error
+	incrementLikeCount func(ctx context.Context, gameID pgtype.UUID) error
+	decrementLikeCount func(ctx context.Context, gameID pgtype.UUID) error
 	// alreadyInState makes Like/Unlike report that no row changed (a repeat request).
 	alreadyInState bool
 }
@@ -63,8 +63,8 @@ func (m *mockSavedGameRepo) ListByUser(ctx context.Context, userID pgtype.UUID) 
 // --- helpers ---
 
 var (
-	testUserID = pgtype.UUID{Bytes: [16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, Valid: true}
-	testGameID = pgtype.UUID{Bytes: [16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, Valid: true}
+	testUserID    = pgtype.UUID{Bytes: [16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, Valid: true}
+	testGameID    = pgtype.UUID{Bytes: [16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}, Valid: true}
 	testGameIDStr = "100f0e0d-0c0b-0a09-0807-060504030201"
 )
 
