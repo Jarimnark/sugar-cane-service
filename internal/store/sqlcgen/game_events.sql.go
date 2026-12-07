@@ -70,6 +70,45 @@ func (q *Queries) GetHomeTrendingRecent(ctx context.Context, rowLimit int32) ([]
 	return items, nil
 }
 
+const getViewerGameState = `-- name: GetViewerGameState :many
+SELECT g.id::uuid AS game_id,
+       EXISTS (SELECT 1 FROM game_likes l WHERE l.game_id = g.id AND l.user_id = $1::uuid) AS liked,
+       EXISTS (SELECT 1 FROM saved_games s WHERE s.game_id = g.id AND s.user_id = $1::uuid) AS saved
+FROM unnest($2::uuid[]) AS g(id)
+`
+
+type GetViewerGameStateParams struct {
+	UserID  pgtype.UUID   `json:"user_id"`
+	GameIds []pgtype.UUID `json:"game_ids"`
+}
+
+type GetViewerGameStateRow struct {
+	GameID pgtype.UUID `json:"game_id"`
+	Liked  bool        `json:"liked"`
+	Saved  bool        `json:"saved"`
+}
+
+// Whether the logged-in viewer liked / saved each of the given games.
+func (q *Queries) GetViewerGameState(ctx context.Context, arg GetViewerGameStateParams) ([]GetViewerGameStateRow, error) {
+	rows, err := q.db.Query(ctx, getViewerGameState, arg.UserID, arg.GameIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetViewerGameStateRow
+	for rows.Next() {
+		var i GetViewerGameStateRow
+		if err := rows.Scan(&i.GameID, &i.Liked, &i.Saved); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordGameEvent = `-- name: RecordGameEvent :one
 INSERT INTO game_events (game_id, kind, viewer_key, user_id)
 SELECT $1::uuid, $2::text, $3::text, $4::uuid

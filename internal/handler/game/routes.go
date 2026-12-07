@@ -22,7 +22,8 @@ func (h *Handler) MountPublic(r chi.Router) {
 }
 
 func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.svc.Home(r.Context())
+	viewer, _ := appmw.UserIDFromCtx(r.Context())
+	resp, err := h.svc.Home(r.Context(), viewer)
 	if err != nil {
 		httputil.RespondError(w, err)
 		return

@@ -74,18 +74,20 @@ func (r *repo) Delete(ctx context.Context, id, userID pgtype.UUID) error {
 	})
 }
 
-func (r *repo) Like(ctx context.Context, userID, commentID pgtype.UUID) error {
-	return r.queries(ctx).InsertCommentLike(ctx, sqlcgen.InsertCommentLikeParams{
+func (r *repo) Like(ctx context.Context, userID, commentID pgtype.UUID) (bool, error) {
+	n, err := r.queries(ctx).InsertCommentLike(ctx, sqlcgen.InsertCommentLikeParams{
 		UserID:    userID,
 		CommentID: commentID,
 	})
+	return n == 1, err
 }
 
-func (r *repo) Unlike(ctx context.Context, userID, commentID pgtype.UUID) error {
-	return r.queries(ctx).DeleteCommentLike(ctx, sqlcgen.DeleteCommentLikeParams{
+func (r *repo) Unlike(ctx context.Context, userID, commentID pgtype.UUID) (bool, error) {
+	n, err := r.queries(ctx).DeleteCommentLike(ctx, sqlcgen.DeleteCommentLikeParams{
 		UserID:    userID,
 		CommentID: commentID,
 	})
+	return n == 1, err
 }
 
 func (r *repo) IncrementLikeCount(ctx context.Context, commentID pgtype.UUID) error {

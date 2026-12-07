@@ -18,8 +18,8 @@ type Repository interface {
 	Insert(ctx context.Context, gameID, userID pgtype.UUID, content string, anonymous bool) (sqlcgen.GameComment, error)
 	Delete(ctx context.Context, id, userID pgtype.UUID) error
 
-	Like(ctx context.Context, userID, commentID pgtype.UUID) error
-	Unlike(ctx context.Context, userID, commentID pgtype.UUID) error
+	Like(ctx context.Context, userID, commentID pgtype.UUID) (changed bool, err error)
+	Unlike(ctx context.Context, userID, commentID pgtype.UUID) (changed bool, err error)
 	IncrementLikeCount(ctx context.Context, commentID pgtype.UUID) error
 	DecrementLikeCount(ctx context.Context, commentID pgtype.UUID) error
 }

@@ -22,14 +22,16 @@ type mockLikeRepo struct {
 	unlikeFn            func(ctx context.Context, userID, gameID pgtype.UUID) error
 	incrementLikeCount  func(ctx context.Context, gameID pgtype.UUID) error
 	decrementLikeCount  func(ctx context.Context, gameID pgtype.UUID) error
+	// alreadyInState makes Like/Unlike report that no row changed (a repeat request).
+	alreadyInState bool
 }
 
-func (m *mockLikeRepo) Like(ctx context.Context, userID, gameID pgtype.UUID) error {
-	return m.likeFn(ctx, userID, gameID)
+func (m *mockLikeRepo) Like(ctx context.Context, userID, gameID pgtype.UUID) (bool, error) {
+	return !m.alreadyInState, m.likeFn(ctx, userID, gameID)
 }
 
-func (m *mockLikeRepo) Unlike(ctx context.Context, userID, gameID pgtype.UUID) error {
-	return m.unlikeFn(ctx, userID, gameID)
+func (m *mockLikeRepo) Unlike(ctx context.Context, userID, gameID pgtype.UUID) (bool, error) {
+	return !m.alreadyInState, m.unlikeFn(ctx, userID, gameID)
 }
 
 func (m *mockLikeRepo) IncrementLikeCount(ctx context.Context, gameID pgtype.UUID) error {

@@ -21,10 +21,10 @@ type Querier interface {
 	DecrementCommentLikeCount(ctx context.Context, id pgtype.UUID) error
 	DecrementLikeCount(ctx context.Context, id pgtype.UUID) error
 	DeleteComment(ctx context.Context, arg DeleteCommentParams) error
-	DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) error
+	DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) (int64, error)
 	DeleteGame(ctx context.Context, arg DeleteGameParams) error
 	DeleteGameGenres(ctx context.Context, gameID pgtype.UUID) error
-	DeleteGameLike(ctx context.Context, arg DeleteGameLikeParams) error
+	DeleteGameLike(ctx context.Context, arg DeleteGameLikeParams) (int64, error)
 	DeleteGamePlatforms(ctx context.Context, gameID pgtype.UUID) error
 	DeleteGamePlayStyles(ctx context.Context, gameID pgtype.UUID) error
 	DeleteOAuthAccountByUserAndProvider(ctx context.Context, arg DeleteOAuthAccountByUserAndProviderParams) error
@@ -52,13 +52,15 @@ type Querier interface {
 	GetSession(ctx context.Context, id string) (Session, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
+	// Whether the logged-in viewer liked / saved each of the given games.
+	GetViewerGameState(ctx context.Context, arg GetViewerGameStateParams) ([]GetViewerGameStateRow, error)
 	IncrementCommentLikeCount(ctx context.Context, id pgtype.UUID) error
 	IncrementLikeCount(ctx context.Context, id pgtype.UUID) error
 	IncrementVisitCount(ctx context.Context, id pgtype.UUID) error
 	InsertComment(ctx context.Context, arg InsertCommentParams) (GameComment, error)
-	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) error
+	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int64, error)
 	InsertGameGenres(ctx context.Context, arg InsertGameGenresParams) error
-	InsertGameLike(ctx context.Context, arg InsertGameLikeParams) error
+	InsertGameLike(ctx context.Context, arg InsertGameLikeParams) (int64, error)
 	InsertGamePlatforms(ctx context.Context, arg InsertGamePlatformsParams) error
 	InsertGamePlayStyles(ctx context.Context, arg InsertGamePlayStylesParams) error
 	InsertSavedGame(ctx context.Context, arg InsertSavedGameParams) error

@@ -42,7 +42,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
-| GET | /home | done | `trending` (11: views in the last 7 days from `game_events`, all-time visit_count as tie-break; web shows #1 as hero), `most_liked` (10 by like_count), `new` (10 by created_at, no time window) |
+| GET | /home | done | `trending` (11: views in the last 7 days from `game_events`, all-time visit_count as tie-break; web shows #1 as hero), `most_liked` (10 by like_count), `new` (10 by created_at, no time window). With a session, each game also has `liked` and `saved` |
 | GET | /master-option | done | Genres + Platforms dropdown options |
 | GET | /category-detail | done | Game counts by genre and platform |
 | POST | /game/list | done | Filtered by genre_id/platform_id/q (ILIKE name); sort ∈ {popular (visit_count), most_liked (like_count), newest (default: created_at)}; paginated |
@@ -57,8 +57,8 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
-| PUT | /game/:id/like | done | Atomic: INSERT game_like + UPDATE like_count in tx |
-| DELETE | /game/:id/like | done | Atomic: DELETE game_like + GREATEST(like_count-1,0) in tx |
+| PUT | /game/:id/like | done | Atomic in a tx; idempotent: like_count only moves when a like row is added |
+| DELETE | /game/:id/like | done | Atomic in a tx; idempotent: like_count only moves when a like row is removed |
 | GET | /me/list | done | Saved games ordered by saved_at DESC |
 | PUT | /me/list/:id | done | Add to saved_games (ON CONFLICT DO NOTHING) |
 | DELETE | /me/list/:id | done | Remove from saved_games |

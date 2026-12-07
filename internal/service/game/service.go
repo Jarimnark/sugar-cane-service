@@ -9,7 +9,7 @@ import (
 )
 
 type Service interface {
-	Home(ctx context.Context) (*gamedto.HomeResponse, error)
+	Home(ctx context.Context, viewer pgtype.UUID) (*gamedto.HomeResponse, error)
 	MasterOption(ctx context.Context) (*gamedto.MasterOptionResponse, error)
 	CategoryDetail(ctx context.Context) (*gamedto.CategoryDetailResponse, error)
 	List(ctx context.Context, req gamedto.ListRequest) ([]gamedto.GameResponse, error)

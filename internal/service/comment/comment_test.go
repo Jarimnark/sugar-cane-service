@@ -55,11 +55,11 @@ func (m *mockCommentRepo) Delete(ctx context.Context, id, userID pgtype.UUID) er
 }
 
 // Like/Unlike/Increment/Decrement are only exercised in paths that require a real pool.
-func (m *mockCommentRepo) Like(_ context.Context, _, _ pgtype.UUID) error {
-	return nil
+func (m *mockCommentRepo) Like(_ context.Context, _, _ pgtype.UUID) (bool, error) {
+	return true, nil
 }
-func (m *mockCommentRepo) Unlike(_ context.Context, _, _ pgtype.UUID) error {
-	return nil
+func (m *mockCommentRepo) Unlike(_ context.Context, _, _ pgtype.UUID) (bool, error) {
+	return true, nil
 }
 func (m *mockCommentRepo) IncrementLikeCount(_ context.Context, _ pgtype.UUID) error {
 	return nil

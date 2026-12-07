@@ -76,6 +76,9 @@ type GameResponse struct {
 	Platforms   []OptionItem `json:"platforms,omitempty"`
 	VideoLinks  []string     `json:"video_links,omitempty"`
 	Screenshots []string     `json:"screenshots,omitempty"`
+	// Liked and Saved are only sent to a logged-in viewer.
+	Liked *bool `json:"liked,omitempty"`
+	Saved *bool `json:"saved,omitempty"`
 }
 
 type ListRequest struct {

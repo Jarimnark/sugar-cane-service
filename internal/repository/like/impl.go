@@ -24,18 +24,20 @@ func (r *repo) queries(ctx context.Context) *sqlcgen.Queries {
 	return r.q
 }
 
-func (r *repo) Like(ctx context.Context, userID, gameID pgtype.UUID) error {
-	return r.queries(ctx).InsertGameLike(ctx, sqlcgen.InsertGameLikeParams{
+func (r *repo) Like(ctx context.Context, userID, gameID pgtype.UUID) (bool, error) {
+	n, err := r.queries(ctx).InsertGameLike(ctx, sqlcgen.InsertGameLikeParams{
 		UserID: userID,
 		GameID: gameID,
 	})
+	return n == 1, err
 }
 
-func (r *repo) Unlike(ctx context.Context, userID, gameID pgtype.UUID) error {
-	return r.queries(ctx).DeleteGameLike(ctx, sqlcgen.DeleteGameLikeParams{
+func (r *repo) Unlike(ctx context.Context, userID, gameID pgtype.UUID) (bool, error) {
+	n, err := r.queries(ctx).DeleteGameLike(ctx, sqlcgen.DeleteGameLikeParams{
 		UserID: userID,
 		GameID: gameID,
 	})
+	return n == 1, err
 }
 
 func (r *repo) IncrementLikeCount(ctx context.Context, gameID pgtype.UUID) error {

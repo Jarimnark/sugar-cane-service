@@ -20,7 +20,7 @@ func (q *Queries) DecrementLikeCount(ctx context.Context, id pgtype.UUID) error 
 	return err
 }
 
-const deleteGameLike = `-- name: DeleteGameLike :exec
+const deleteGameLike = `-- name: DeleteGameLike :execrows
 DELETE FROM game_likes WHERE user_id = $1 AND game_id = $2
 `
 
@@ -29,9 +29,12 @@ type DeleteGameLikeParams struct {
 	GameID pgtype.UUID `json:"game_id"`
 }
 
-func (q *Queries) DeleteGameLike(ctx context.Context, arg DeleteGameLikeParams) error {
-	_, err := q.db.Exec(ctx, deleteGameLike, arg.UserID, arg.GameID)
-	return err
+func (q *Queries) DeleteGameLike(ctx context.Context, arg DeleteGameLikeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGameLike, arg.UserID, arg.GameID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const incrementLikeCount = `-- name: IncrementLikeCount :exec
@@ -43,7 +46,7 @@ func (q *Queries) IncrementLikeCount(ctx context.Context, id pgtype.UUID) error 
 	return err
 }
 
-const insertGameLike = `-- name: InsertGameLike :exec
+const insertGameLike = `-- name: InsertGameLike :execrows
 INSERT INTO game_likes (user_id, game_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
 
@@ -52,7 +55,10 @@ type InsertGameLikeParams struct {
 	GameID pgtype.UUID `json:"game_id"`
 }
 
-func (q *Queries) InsertGameLike(ctx context.Context, arg InsertGameLikeParams) error {
-	_, err := q.db.Exec(ctx, insertGameLike, arg.UserID, arg.GameID)
-	return err
+func (q *Queries) InsertGameLike(ctx context.Context, arg InsertGameLikeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertGameLike, arg.UserID, arg.GameID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

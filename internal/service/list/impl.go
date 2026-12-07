@@ -45,8 +45,12 @@ func (s *svc) LikeGame(ctx context.Context, userID pgtype.UUID, gameID string) e
 	defer tx.Rollback(ctx)
 
 	txCtx := dbutil.WithTx(ctx, tx)
-	if err := s.likes.Like(txCtx, userID, gid); err != nil {
+	changed, err := s.likes.Like(txCtx, userID, gid)
+	if err != nil {
 		return fmt.Errorf("LikeGame insert: %w", err)
+	}
+	if !changed {
+		return nil
 	}
 	if err := s.likes.IncrementLikeCount(txCtx, gid); err != nil {
 		return fmt.Errorf("LikeGame increment: %w", err)
@@ -66,8 +70,12 @@ func (s *svc) UnlikeGame(ctx context.Context, userID pgtype.UUID, gameID string)
 	defer tx.Rollback(ctx)
 
 	txCtx := dbutil.WithTx(ctx, tx)
-	if err := s.likes.Unlike(txCtx, userID, gid); err != nil {
+	changed, err := s.likes.Unlike(txCtx, userID, gid)
+	if err != nil {
 		return fmt.Errorf("UnlikeGame delete: %w", err)
+	}
+	if !changed {
+		return nil
 	}
 	if err := s.likes.DecrementLikeCount(txCtx, gid); err != nil {
 		return fmt.Errorf("UnlikeGame decrement: %w", err)

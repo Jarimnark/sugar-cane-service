@@ -164,8 +164,12 @@ func (s *svc) Like(ctx context.Context, commentID string, userID pgtype.UUID) er
 	defer tx.Rollback(ctx)
 
 	txCtx := dbutil.WithTx(ctx, tx)
-	if err := s.comments.Like(txCtx, userID, cid); err != nil {
+	changed, err := s.comments.Like(txCtx, userID, cid)
+	if err != nil {
 		return fmt.Errorf("Like insert: %w", err)
+	}
+	if !changed {
+		return nil
 	}
 	if err := s.comments.IncrementLikeCount(txCtx, cid); err != nil {
 		return fmt.Errorf("Like increment: %w", err)
@@ -186,8 +190,12 @@ func (s *svc) Unlike(ctx context.Context, commentID string, userID pgtype.UUID) 
 	defer tx.Rollback(ctx)
 
 	txCtx := dbutil.WithTx(ctx, tx)
-	if err := s.comments.Unlike(txCtx, userID, cid); err != nil {
+	changed, err := s.comments.Unlike(txCtx, userID, cid)
+	if err != nil {
 		return fmt.Errorf("Unlike delete: %w", err)
+	}
+	if !changed {
+		return nil
 	}
 	if err := s.comments.DecrementLikeCount(txCtx, cid); err != nil {
 		return fmt.Errorf("Unlike decrement: %w", err)

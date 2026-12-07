@@ -20,7 +20,7 @@ func (q *Queries) DecrementCommentLikeCount(ctx context.Context, id pgtype.UUID)
 	return err
 }
 
-const deleteCommentLike = `-- name: DeleteCommentLike :exec
+const deleteCommentLike = `-- name: DeleteCommentLike :execrows
 DELETE FROM comment_likes WHERE user_id = $1 AND comment_id = $2
 `
 
@@ -29,9 +29,12 @@ type DeleteCommentLikeParams struct {
 	CommentID pgtype.UUID `json:"comment_id"`
 }
 
-func (q *Queries) DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) error {
-	_, err := q.db.Exec(ctx, deleteCommentLike, arg.UserID, arg.CommentID)
-	return err
+func (q *Queries) DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCommentLike, arg.UserID, arg.CommentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const incrementCommentLikeCount = `-- name: IncrementCommentLikeCount :exec
@@ -43,7 +46,7 @@ func (q *Queries) IncrementCommentLikeCount(ctx context.Context, id pgtype.UUID)
 	return err
 }
 
-const insertCommentLike = `-- name: InsertCommentLike :exec
+const insertCommentLike = `-- name: InsertCommentLike :execrows
 INSERT INTO comment_likes (user_id, comment_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
 
@@ -52,7 +55,10 @@ type InsertCommentLikeParams struct {
 	CommentID pgtype.UUID `json:"comment_id"`
 }
 
-func (q *Queries) InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) error {
-	_, err := q.db.Exec(ctx, insertCommentLike, arg.UserID, arg.CommentID)
-	return err
+func (q *Queries) InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCommentLike, arg.UserID, arg.CommentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -25,3 +25,10 @@ LEFT JOIN (
 WHERE g.status = 'published'
 ORDER BY COALESCE(r.views, 0) DESC, g.visit_count DESC, g.created_at DESC
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: GetViewerGameState :many
+-- Whether the logged-in viewer liked / saved each of the given games.
+SELECT g.id::uuid AS game_id,
+       EXISTS (SELECT 1 FROM game_likes l WHERE l.game_id = g.id AND l.user_id = sqlc.arg(user_id)::uuid) AS liked,
+       EXISTS (SELECT 1 FROM saved_games s WHERE s.game_id = g.id AND s.user_id = sqlc.arg(user_id)::uuid) AS saved
+FROM unnest(sqlc.arg(game_ids)::uuid[]) AS g(id);

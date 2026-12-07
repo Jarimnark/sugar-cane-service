@@ -62,7 +62,7 @@ func parseRequiredUUID(s string) (pgtype.UUID, error) {
 	return u, nil
 }
 
-func (s *svc) Home(ctx context.Context) (*gamedto.HomeResponse, error) {
+func (s *svc) Home(ctx context.Context, viewer pgtype.UUID) (*gamedto.HomeResponse, error) {
 	// Trending gets one extra: the web shows #1 as the hero and the rest as a row.
 	trending, err := s.q.GetHomeTrendingRecent(ctx, homeRowSize+1)
 	if err != nil {
@@ -76,11 +76,58 @@ func (s *svc) Home(ctx context.Context) (*gamedto.HomeResponse, error) {
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("Home new: %w", err))
 	}
-	return &gamedto.HomeResponse{
+	resp := &gamedto.HomeResponse{
 		Trending:  gamemap.ToResponses(trending),
 		MostLiked: gamemap.ToResponses(mostLiked),
 		New:       gamemap.ToResponses(newGames),
-	}, nil
+	}
+	if err := s.applyViewerState(ctx, viewer, resp.Trending, resp.MostLiked, resp.New); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+// applyViewerState fills Liked/Saved for a logged-in viewer so Like and Save
+// render pressed; guests (invalid viewer) get neither field.
+func (s *svc) applyViewerState(ctx context.Context, viewer pgtype.UUID, lists ...[]gamedto.GameResponse) error {
+	if !viewer.Valid {
+		return nil
+	}
+	var ids []pgtype.UUID
+	seen := map[string]bool{}
+	for _, list := range lists {
+		for _, g := range list {
+			if seen[g.ID] {
+				continue
+			}
+			var id pgtype.UUID
+			if err := id.Scan(g.ID); err != nil {
+				continue
+			}
+			seen[g.ID] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := s.q.GetViewerGameState(ctx, sqlcgen.GetViewerGameStateParams{UserID: viewer, GameIds: ids})
+	if err != nil {
+		return domain.Internal(fmt.Errorf("viewer state: %w", err))
+	}
+	state := make(map[string]sqlcgen.GetViewerGameStateRow, len(rows))
+	for _, r := range rows {
+		state[r.GameID.String()] = r
+	}
+	for _, list := range lists {
+		for i := range list {
+			if st, ok := state[list[i].ID]; ok {
+				liked, saved := st.Liked, st.Saved
+				list[i].Liked, list[i].Saved = &liked, &saved
+			}
+		}
+	}
+	return nil
 }
 
 func (s *svc) MasterOption(ctx context.Context) (*gamedto.MasterOptionResponse, error) {
