@@ -2,9 +2,12 @@ package devsvc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -89,6 +92,9 @@ func (s *svc) resolveDev(ctx context.Context, userID pgtype.UUID, reqDev string)
 // platform.
 func validatePublishReady(req gamedto.CreateOrUpdateGameRequest) error {
 	var missing []string
+	if strings.TrimSpace(req.Pitch) == "" {
+		missing = append(missing, "pitch")
+	}
 	if req.Banner == "" {
 		missing = append(missing, "banner")
 	}
@@ -130,12 +136,16 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 	var game sqlcgen.Game
 
 	if req.ID == "" {
-		if req.Slug == "" {
-			return nil, domain.BadRequest("slug is required for new games", nil)
+		slug, slugErr := s.freeSlug(ctx, req.Slug, req.Name)
+		if slugErr != nil {
+			return nil, slugErr
 		}
 		game, err = s.games.Create(ctx, sqlcgen.CreateGameParams{
 			OwnerID:     userID,
-			Slug:        req.Slug,
+			Slug:        slug,
+			LinkWeb:     optionalText(req.LinkWeb),
+			LinkAndroid: optionalText(req.LinkAndroid),
+			LinkIos:     optionalText(req.LinkIos),
 			Name:        req.Name,
 			Dev:         optionalText(dev),
 			Pitch:       req.Pitch,
@@ -180,7 +190,8 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 		}
 	}
 
-	if len(req.GenreIDs) > 0 {
+	// Each list replaces what is saved, so an empty list clears it.
+	{
 		genreUUIDs := make([]pgtype.UUID, len(req.GenreIDs))
 		for i, id := range req.GenreIDs {
 			if err := genreUUIDs[i].Scan(id); err != nil {
@@ -191,7 +202,7 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 			return nil, fmt.Errorf("UpsertGenres: %w", err)
 		}
 	}
-	if len(req.PlatformIDs) > 0 {
+	{
 		platformUUIDs := make([]pgtype.UUID, len(req.PlatformIDs))
 		for i, id := range req.PlatformIDs {
 			if err := platformUUIDs[i].Scan(id); err != nil {
@@ -202,7 +213,7 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 			return nil, fmt.Errorf("UpsertPlatforms: %w", err)
 		}
 	}
-	if len(req.PlayStyleIDs) > 0 {
+	{
 		if len(req.PlayStyleIDs) > 3 {
 			return nil, domain.BadRequest("pick at most 3 play styles", nil)
 		}
@@ -281,6 +292,7 @@ func (s *svc) PublishMyGame(ctx context.Context, userID pgtype.UUID, gameID stri
 		return nil, err
 	}
 	check := gamedto.CreateOrUpdateGameRequest{
+		Pitch:  cur.Pitch,
 		Banner: cur.Banner, LinkWeb: cur.LinkWeb, LinkAndroid: cur.LinkAndroid, LinkIos: cur.LinkIos,
 		GenreIDs: optionIDs(cur.Genres), PlatformIDs: optionIDs(cur.Platforms), PlayStyleIDs: optionIDs(cur.PlayStyles),
 	}
@@ -311,6 +323,45 @@ func (s *svc) UnpublishMyGame(ctx context.Context, userID pgtype.UUID, gameID st
 	}
 	resp := gamemap.ToResponse(g)
 	return &resp, nil
+}
+
+var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+// freeSlug picks the URL slug for a new game: the requested one, else the
+// Latin letters and digits of the name, else "game"; a random suffix is added
+// when it's taken. Thai-only names therefore get "game-xxxxxx".
+func (s *svc) freeSlug(ctx context.Context, requested, name string) (string, error) {
+	base := requested
+	if base == "" {
+		base = name
+	}
+	base = strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(base), "-"), "-")
+	if len(base) > 60 {
+		base = strings.TrimRight(base[:60], "-")
+	}
+	if len(base) < 2 {
+		base = "game"
+	}
+	for i := 0; i < 5; i++ {
+		slug := base
+		if i > 0 || base == "game" {
+			slug = base + "-" + randomSuffix()
+		}
+		_, err := s.games.GetBySlug(ctx, slug)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return slug, nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("freeSlug: %w", err)
+		}
+	}
+	return "", domain.Conflict("could not find a free URL for this game; try another name")
+}
+
+func randomSuffix() string {
+	b := make([]byte, 3)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }
 
 func optionIDs(items []gamedto.OptionItem) []string {

@@ -1,6 +1,6 @@
 -- name: CreateGame :one
-INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url, link_web, link_android, link_ios)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 RETURNING *;
 
 -- name: GetGameByID :one

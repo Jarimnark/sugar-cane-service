@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	maxMediaSize     = 2 << 20
+	maxMediaSize     = 5 << 20
 	screenshotPrefix = "screenshots"
 	bannerPrefix     = "banners"
 )
@@ -21,7 +21,7 @@ var allowedMediaTypes = map[string]struct{}{
 }
 
 // UploadScreenshot handles POST /me/game/screenshot?kind=banner|screenshot.
-// Both media kinds share the 2 MB / jpeg|png|webp constraints. Banner kind
+// Both media kinds share the 5 MB / jpeg|png|webp constraints. Banner kind
 // writes to the banners/ S3 prefix; screenshot kind to screenshots/.
 func (h *Handler) UploadScreenshot(w http.ResponseWriter, r *http.Request) {
 	if _, ok := appmw.UserIDFromCtx(r.Context()); !ok {
@@ -58,7 +58,7 @@ func (h *Handler) UploadScreenshot(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	if header.Size > maxMediaSize {
-		httputil.RespondError(w, domain.BadRequest("file exceeds 2 MB limit", nil))
+		httputil.RespondError(w, domain.BadRequest("file exceeds 5 MB limit", nil))
 		return
 	}
 

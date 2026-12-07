@@ -31,12 +31,13 @@ type UpdateGameRequest struct {
 // display_name when empty, and Bg is no longer user-facing (reserved for seeds).
 // Banner and PlayStyle are required at publish time; drafts may omit them.
 type CreateOrUpdateGameRequest struct {
-	ID           string   `json:"id"`
-	Slug         string   `json:"slug"         validate:"omitempty,min=2,max=255"`
-	Name         string   `json:"name"         validate:"required,min=2,max=255"`
-	Dev          string   `json:"dev"          validate:"omitempty,min=2,max=255"`
-	Pitch        string   `json:"pitch"        validate:"required,min=10"`
-	Description  string   `json:"description"  validate:"required,min=10"`
+	ID   string `json:"id"`
+	Slug string `json:"slug"         validate:"omitempty,min=2,max=255"`
+	Name string `json:"name"         validate:"required,min=2,max=100"`
+	Dev  string `json:"dev"          validate:"omitempty,min=2,max=255"`
+	// Pitch is required to publish (validatePublishReady), not to save a draft (D10).
+	Pitch        string   `json:"pitch"        validate:"max=120"`
+	Description  string   `json:"description"  validate:"max=20000"`
 	LinkWeb      string   `json:"link_web"     validate:"omitempty,url"`
 	LinkAndroid  string   `json:"link_android" validate:"omitempty,url"`
 	LinkIos      string   `json:"link_ios"     validate:"omitempty,url"`
@@ -47,8 +48,8 @@ type CreateOrUpdateGameRequest struct {
 	GenreIDs     []string `json:"genre_ids"`
 	PlatformIDs  []string `json:"platform_ids"`
 	PlayStyleIDs []string `json:"play_style_ids" validate:"omitempty,max=3,dive,uuid"`
-	VideoLinks   []string `json:"video_links"`
-	Screenshots  []string `json:"screenshots"`
+	VideoLinks   []string `json:"video_links"    validate:"max=3,dive,url"`
+	Screenshots  []string `json:"screenshots"    validate:"max=8,dive,url"`
 }
 
 type GameResponse struct {

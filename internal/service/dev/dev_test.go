@@ -69,6 +69,9 @@ func (m *mockGameRepo) GetByID(ctx context.Context, id pgtype.UUID) (sqlcgen.Gam
 }
 
 func (m *mockGameRepo) GetBySlug(ctx context.Context, slug string) (sqlcgen.Game, error) {
+	if m.getBySlugFn == nil {
+		return sqlcgen.Game{}, pgx.ErrNoRows
+	}
 	return m.getBySlugFn(ctx, slug)
 }
 
@@ -484,6 +487,7 @@ func TestCreateOrUpdateGame_Publish_ReportsMissingFields(t *testing.T) {
 		Name:    "My Game",
 		Banner:  "https://example.com/banner.jpg",
 		LinkWeb: "https://example.com/play",
+		Pitch:   "Jump across the clouds",
 	}
 	_, err := svc.CreateOrUpdateGame(context.Background(), ownerID, req, true)
 	require.Error(t, err)
@@ -540,4 +544,33 @@ func TestListMyGames_AttachesGenres(t *testing.T) {
 	require.Len(t, got[0].Genres, 1)
 	assert.Equal(t, "Puzzle", got[0].Genres[0].Name)
 	assert.Empty(t, got[1].Genres)
+}
+
+func TestCreateOrUpdateGame_DraftNeedsOnlyName_SlugFromThaiName(t *testing.T) {
+	var created sqlcgen.CreateGameParams
+	var clearedGenres = []pgtype.UUID{{Valid: true}}
+	repo := &mockGameRepo{
+		createFn: func(_ context.Context, p sqlcgen.CreateGameParams) (sqlcgen.Game, error) {
+			created = p
+			return sqlcgen.Game{ID: gameID, OwnerID: ownerID, Status: "drafted", Slug: p.Slug}, nil
+		},
+		upsertGenresFn: func(_ context.Context, _ pgtype.UUID, ids []pgtype.UUID) error {
+			clearedGenres = ids
+			return nil
+		},
+	}
+	_, err := devsvc.New(repo, newStubUserRepo()).CreateOrUpdateGame(context.Background(), ownerID,
+		gamedto.CreateOrUpdateGameRequest{Name: "ลูกไก่ข้ามฟ้า", Dev: "Dev", LinkWeb: "https://example.com/play"}, false)
+	require.NoError(t, err)
+	assert.Regexp(t, `^game-[0-9a-f]{6}$`, created.Slug)
+	assert.Equal(t, "https://example.com/play", created.LinkWeb.String, "links are kept on create")
+	assert.Empty(t, clearedGenres, "an empty genre list clears saved genres")
+}
+
+func TestCreateOrUpdateGame_PublishNeedsPitch(t *testing.T) {
+	_, err := devsvc.New(&mockGameRepo{}, newStubUserRepo()).CreateOrUpdateGame(context.Background(), ownerID,
+		gamedto.CreateOrUpdateGameRequest{Name: "Game"}, true)
+	ae, ok := domain.AsAppError(err)
+	require.True(t, ok)
+	assert.Contains(t, ae.Fields, "pitch")
 }

@@ -12,8 +12,8 @@ import (
 )
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO games (owner_id, slug, name, dev, pitch, description, bg, players, tags, video_links, screenshots, banner_url, link_web, link_android, link_ios)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url
 `
 
@@ -30,6 +30,9 @@ type CreateGameParams struct {
 	VideoLinks  []string    `json:"video_links"`
 	Screenshots []string    `json:"screenshots"`
 	BannerUrl   pgtype.Text `json:"banner_url"`
+	LinkWeb     pgtype.Text `json:"link_web"`
+	LinkAndroid pgtype.Text `json:"link_android"`
+	LinkIos     pgtype.Text `json:"link_ios"`
 }
 
 func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, error) {
@@ -46,6 +49,9 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		arg.VideoLinks,
 		arg.Screenshots,
 		arg.BannerUrl,
+		arg.LinkWeb,
+		arg.LinkAndroid,
+		arg.LinkIos,
 	)
 	var i Game
 	err := row.Scan(
