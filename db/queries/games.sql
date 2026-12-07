@@ -23,6 +23,11 @@ JOIN games g ON g.id = gg.game_id
 WHERE g.owner_id = $1
 ORDER BY ge.name;
 
+-- name: UnpublishGamesByOwner :exec
+-- Delete account: the person's games leave the shelf but stay restorable by support.
+UPDATE games SET status = 'drafted', updated_at = NOW()
+WHERE owner_id = $1 AND status = 'published';
+
 -- name: UnpublishGame :one
 UPDATE games SET status = 'drafted', updated_at = NOW()
 WHERE id = $1 AND owner_id = $2

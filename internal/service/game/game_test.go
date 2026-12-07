@@ -387,3 +387,5 @@ func TestGetGame_BySlugWithOwnerAndPlayers(t *testing.T) {
 		t.Error("guests must not get liked/saved")
 	}
 }
+
+func (m *mockGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }

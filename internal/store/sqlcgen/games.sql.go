@@ -559,6 +559,17 @@ func (q *Queries) UnpublishGame(ctx context.Context, arg UnpublishGameParams) (G
 	return i, err
 }
 
+const unpublishGamesByOwner = `-- name: UnpublishGamesByOwner :exec
+UPDATE games SET status = 'drafted', updated_at = NOW()
+WHERE owner_id = $1 AND status = 'published'
+`
+
+// Delete account: the person's games leave the shelf but stay restorable by support.
+func (q *Queries) UnpublishGamesByOwner(ctx context.Context, ownerID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, unpublishGamesByOwner, ownerID)
+	return err
+}
+
 const updateGame = `-- name: UpdateGame :one
 UPDATE games
 SET name         = $2,

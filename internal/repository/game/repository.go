@@ -17,6 +17,7 @@ type Repository interface {
 	Update(ctx context.Context, params sqlcgen.UpdateGameParams) (sqlcgen.Game, error)
 	Publish(ctx context.Context, params sqlcgen.PublishGameParams) (sqlcgen.Game, error)
 	Unpublish(ctx context.Context, params sqlcgen.UnpublishGameParams) (sqlcgen.Game, error)
+	UnpublishAllForOwner(ctx context.Context, ownerID pgtype.UUID) error
 	// Delete returns pgx.ErrNoRows when the game doesn't exist or isn't the owner's.
 	Delete(ctx context.Context, params sqlcgen.DeleteGameParams) error
 	OwnerGenres(ctx context.Context, ownerID pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error)

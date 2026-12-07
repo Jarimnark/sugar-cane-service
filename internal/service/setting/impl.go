@@ -94,6 +94,10 @@ func (s *svc) DeleteAccount(ctx context.Context, userID pgtype.UUID) error {
 		return fmt.Errorf("DeleteAccount: delete sessions: %w", err)
 	}
 
+	if err := s.games.UnpublishAllForOwner(txCtx, userID); err != nil {
+		return fmt.Errorf("DeleteAccount: unpublish games: %w", err)
+	}
+
 	if err := s.users.SoftDelete(txCtx, userID); err != nil {
 		return fmt.Errorf("DeleteAccount: soft delete user: %w", err)
 	}
@@ -178,4 +182,13 @@ func (s *svc) LogoutEverywhere(ctx context.Context, userID pgtype.UUID, currentS
 		return fmt.Errorf("LogoutEverywhere: %w", err)
 	}
 	return nil
+}
+
+// SetAvatar saves an uploaded image URL as the user's photo.
+func (s *svc) SetAvatar(ctx context.Context, userID pgtype.UUID, url string) (*userdto.UserResponse, error) {
+	u, err := s.users.UpdatePhoto(ctx, sqlcgen.UpdateUserPhotoParams{ID: userID, PhotoUrl: pgtype.Text{String: url, Valid: true}})
+	if err != nil {
+		return nil, fmt.Errorf("SetAvatar: %w", err)
+	}
+	return userToDTO(u), nil
 }

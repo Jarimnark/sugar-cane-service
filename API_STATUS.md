@@ -34,7 +34,8 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | DELETE | /me/connection/:provider | done | Unlinks OAuth provider; 409 `last_provider` if it is the only one |
 | GET | /me/sessions | done | Count + list of active sessions; marks the current one |
 | DELETE | /me/sessions | done | Revokes all sessions except the one making the request |
-| DELETE | /me | done | Soft-delete: deleted_at stamp + session purge (migration 00012) |
+| DELETE | /me | done | Soft-delete: deleted_at stamp, all sessions purged, every published game set back to draft; clears the session cookie |
+| POST | /me/avatar | done | Multipart `file` (jpeg/png/webp, max 5 MB) → sets `photo_url`; returns the user |
 
 ---
 

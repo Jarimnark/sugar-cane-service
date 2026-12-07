@@ -20,6 +20,7 @@ func (h *Handler) MountAuthed(r chi.Router) {
 	r.Get("/me/sessions", h.ListSessions)
 	r.Delete("/me/sessions", h.LogoutEverywhere)
 	r.Delete("/me", h.DeleteAccount)
+	r.Post("/me/avatar", h.UploadAvatar)
 }
 
 func (h *Handler) CreateProfile(w http.ResponseWriter, r *http.Request) {
@@ -98,6 +99,17 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		httputil.RespondError(w, err)
 		return
 	}
+	// The sessions are gone; drop this browser's cookie too.
+	http.SetCookie(w, &http.Cookie{
+		Name:     appmw.SessionCookieName,
+		Value:    "",
+		Path:     "/",
+		Domain:   h.cfg.CookieDomain,
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   h.cfg.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
 	httputil.Respond(w, http.StatusNoContent, nil)
 }
 
@@ -140,4 +152,34 @@ func (h *Handler) LogoutEverywhere(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.Respond(w, http.StatusNoContent, nil)
+}
+
+// UploadAvatar handles POST /me/avatar (multipart "file"): stores the image and sets it as the photo.
+func (h *Handler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
+	userID, ok := appmw.UserIDFromCtx(r.Context())
+	if !ok {
+		httputil.RespondError(w, domain.Unauthorized("not authenticated"))
+		return
+	}
+	if h.storage == nil {
+		httputil.RespondError(w, domain.ServiceUnavailable("file uploads are not configured on this environment"))
+		return
+	}
+	file, header, err := httputil.ReadImage(r)
+	if err != nil {
+		httputil.RespondError(w, err)
+		return
+	}
+	defer file.Close()
+	url, err := h.storage.PutObject(r.Context(), "avatars", file, header.Size, header.Header.Get("Content-Type"))
+	if err != nil {
+		httputil.RespondError(w, domain.Internal(err))
+		return
+	}
+	resp, err := h.svc.SetAvatar(r.Context(), userID, url)
+	if err != nil {
+		httputil.RespondError(w, err)
+		return
+	}
+	httputil.Respond(w, http.StatusOK, resp)
 }

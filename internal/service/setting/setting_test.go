@@ -363,3 +363,5 @@ func TestRemoveConnection_RefusesLastProvider(t *testing.T) {
 		t.Fatalf("want 409 last_provider, got %v", err)
 	}
 }
+
+func (stubGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }

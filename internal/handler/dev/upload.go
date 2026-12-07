@@ -9,19 +9,12 @@ import (
 )
 
 const (
-	maxMediaSize     = 5 << 20
 	screenshotPrefix = "screenshots"
 	bannerPrefix     = "banners"
 )
 
-var allowedMediaTypes = map[string]struct{}{
-	"image/jpeg": {},
-	"image/png":  {},
-	"image/webp": {},
-}
-
 // UploadScreenshot handles POST /me/game/screenshot?kind=banner|screenshot.
-// Both media kinds share the 5 MB / jpeg|png|webp constraints. Banner kind
+// Both media kinds share httputil.ReadImage limits (5 MB, jpeg|png|webp). Banner kind
 // writes to the banners/ S3 prefix; screenshot kind to screenshots/.
 func (h *Handler) UploadScreenshot(w http.ResponseWriter, r *http.Request) {
 	if _, ok := appmw.UserIDFromCtx(r.Context()); !ok {
@@ -45,29 +38,14 @@ func (h *Handler) UploadScreenshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := r.ParseMultipartForm(maxMediaSize + 1024); err != nil {
-		httputil.RespondError(w, domain.BadRequest("invalid multipart form", err))
-		return
-	}
-
-	file, header, err := r.FormFile("file")
+	file, header, err := httputil.ReadImage(r)
 	if err != nil {
-		httputil.RespondError(w, domain.BadRequest("missing file field", err))
+		httputil.RespondError(w, err)
 		return
 	}
 	defer file.Close()
 
-	if header.Size > maxMediaSize {
-		httputil.RespondError(w, domain.BadRequest("file exceeds 5 MB limit", nil))
-		return
-	}
-
 	contentType := header.Header.Get("Content-Type")
-	if _, ok := allowedMediaTypes[contentType]; !ok {
-		httputil.RespondError(w, domain.BadRequest("unsupported file type; use jpeg, png, or webp", nil))
-		return
-	}
-
 	url, err := h.storage.PutObject(r.Context(), prefix, file, header.Size, contentType)
 	if err != nil {
 		httputil.RespondError(w, domain.Internal(err))

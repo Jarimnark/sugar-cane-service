@@ -574,3 +574,5 @@ func TestCreateOrUpdateGame_PublishNeedsPitch(t *testing.T) {
 	require.True(t, ok)
 	assert.Contains(t, ae.Fields, "pitch")
 }
+
+func (m *mockGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }

@@ -53,6 +53,10 @@ func (r *repo) Publish(ctx context.Context, params sqlcgen.PublishGameParams) (s
 	return r.queries(ctx).PublishGame(ctx, params)
 }
 
+func (r *repo) UnpublishAllForOwner(ctx context.Context, ownerID pgtype.UUID) error {
+	return r.queries(ctx).UnpublishGamesByOwner(ctx, ownerID)
+}
+
 func (r *repo) Unpublish(ctx context.Context, params sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
 	return r.queries(ctx).UnpublishGame(ctx, params)
 }

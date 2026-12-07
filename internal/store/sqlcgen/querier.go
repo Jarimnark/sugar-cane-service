@@ -95,6 +95,8 @@ type Querier interface {
 	SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error)
 	TouchSession(ctx context.Context, id string) error
 	UnpublishGame(ctx context.Context, arg UnpublishGameParams) (Game, error)
+	// Delete account: the person's games leave the shelf but stay restorable by support.
+	UnpublishGamesByOwner(ctx context.Context, ownerID pgtype.UUID) error
 	UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, error)
 	UpdateGamesDevForOwner(ctx context.Context, arg UpdateGamesDevForOwnerParams) error
 	UpdateUserPhoto(ctx context.Context, arg UpdateUserPhotoParams) (User, error)

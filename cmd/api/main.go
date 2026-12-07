@@ -26,11 +26,11 @@ import (
 	userrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/user"
 	authsvc "github.com/Jarimnark/sugar-cane-service/internal/service/auth"
 	commentsvc "github.com/Jarimnark/sugar-cane-service/internal/service/comment"
-	usersvc "github.com/Jarimnark/sugar-cane-service/internal/service/user"
 	devsvc "github.com/Jarimnark/sugar-cane-service/internal/service/dev"
 	gamesvc "github.com/Jarimnark/sugar-cane-service/internal/service/game"
 	listsvc "github.com/Jarimnark/sugar-cane-service/internal/service/list"
 	settingsvc "github.com/Jarimnark/sugar-cane-service/internal/service/setting"
+	usersvc "github.com/Jarimnark/sugar-cane-service/internal/service/user"
 	"github.com/Jarimnark/sugar-cane-service/internal/storage"
 	"github.com/Jarimnark/sugar-cane-service/internal/store/sqlcgen"
 )
@@ -98,7 +98,7 @@ func main() {
 
 	r := handler.NewRouter(
 		authhandler.New(authService, cfg),
-		settinghandler.New(settingService),
+		settinghandler.New(settingService, storageClient, cfg),
 		gamehandler.New(gameService),
 		listhandler.New(listService),
 		devhandler.New(devService, storageClient),
