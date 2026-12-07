@@ -46,12 +46,29 @@ func coalesceStrings(s []string) []string {
 	return s
 }
 
+// ListMyGames is every game the user owns, newest edit first, with genres for the row meta.
 func (s *svc) ListMyGames(ctx context.Context, userID pgtype.UUID) ([]gamedto.GameResponse, error) {
 	games, err := s.games.ListByOwner(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("ListMyGames: %w", err)
 	}
-	return gamemap.ToResponses(games), nil
+	resp := gamemap.ToResponses(games)
+	if len(resp) == 0 {
+		return resp, nil
+	}
+	genres, err := s.games.OwnerGenres(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("ListMyGames genres: %w", err)
+	}
+	byGame := map[string][]gamedto.OptionItem{}
+	for _, g := range genres {
+		id := g.GameID.String()
+		byGame[id] = append(byGame[id], gamedto.OptionItem{ID: g.ID.String(), Name: g.Name, Slug: g.Slug})
+	}
+	for i := range resp {
+		resp[i].Genres = byGame[resp[i].ID]
+	}
+	return resp, nil
 }
 
 // resolveDev returns the dev name to persist. If the client omits it, fall back
@@ -250,8 +267,56 @@ func (s *svc) DeleteMyGame(ctx context.Context, userID pgtype.UUID, gameID strin
 	if err != nil {
 		return domain.BadRequest("invalid game ID", err)
 	}
-	return s.games.Delete(ctx, sqlcgen.DeleteGameParams{
-		ID:      gid,
-		OwnerID: userID,
-	})
+	err = s.games.Delete(ctx, sqlcgen.DeleteGameParams{ID: gid, OwnerID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.NotFound("game not found")
+	}
+	return err
+}
+
+// PublishMyGame publishes a saved draft as it is, after the same checks as the form's Publish.
+func (s *svc) PublishMyGame(ctx context.Context, userID pgtype.UUID, gameID string) (*gamedto.GameResponse, error) {
+	cur, err := s.GetMyGame(ctx, userID, gameID)
+	if err != nil {
+		return nil, err
+	}
+	check := gamedto.CreateOrUpdateGameRequest{
+		Banner: cur.Banner, LinkWeb: cur.LinkWeb, LinkAndroid: cur.LinkAndroid, LinkIos: cur.LinkIos,
+		GenreIDs: optionIDs(cur.Genres), PlatformIDs: optionIDs(cur.Platforms), PlayStyleIDs: optionIDs(cur.PlayStyles),
+	}
+	if err := validatePublishReady(check); err != nil {
+		return nil, err
+	}
+	gid, _ := parseUUID(gameID)
+	g, err := s.games.Publish(ctx, sqlcgen.PublishGameParams{ID: gid, OwnerID: userID})
+	if err != nil {
+		return nil, fmt.Errorf("PublishMyGame: %w", err)
+	}
+	cur.Status, cur.UpdatedAt = g.Status, g.UpdatedAt.Time
+	return cur, nil
+}
+
+// UnpublishMyGame turns a published game back into a draft; likes, comments and saves stay.
+func (s *svc) UnpublishMyGame(ctx context.Context, userID pgtype.UUID, gameID string) (*gamedto.GameResponse, error) {
+	gid, err := parseUUID(gameID)
+	if err != nil {
+		return nil, domain.BadRequest("invalid game ID", err)
+	}
+	g, err := s.games.Unpublish(ctx, sqlcgen.UnpublishGameParams{ID: gid, OwnerID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.NotFound("game not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("UnpublishMyGame: %w", err)
+	}
+	resp := gamemap.ToResponse(g)
+	return &resp, nil
+}
+
+func optionIDs(items []gamedto.OptionItem) []string {
+	ids := make([]string, len(items))
+	for i, it := range items {
+		ids[i] = it.ID
+	}
+	return ids
 }

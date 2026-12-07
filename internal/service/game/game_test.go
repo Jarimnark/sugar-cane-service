@@ -50,6 +50,12 @@ func (m *mockGameRepo) Publish(_ context.Context, _ sqlcgen.PublishGameParams) (
 func (m *mockGameRepo) Delete(_ context.Context, _ sqlcgen.DeleteGameParams) error {
 	return nil
 }
+func (m *mockGameRepo) Unpublish(_ context.Context, _ sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
+	return sqlcgen.Game{}, nil
+}
+func (m *mockGameRepo) OwnerGenres(_ context.Context, _ pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error) {
+	return nil, nil
+}
 func (m *mockGameRepo) GetRelated(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error) {
 	if m.getRelatedFunc != nil {
 		return m.getRelatedFunc(ctx, excludeID, tags)

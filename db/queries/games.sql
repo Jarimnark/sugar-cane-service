@@ -13,7 +13,20 @@ SELECT * FROM games WHERE slug = $1;
 SELECT * FROM games WHERE status = 'published' ORDER BY created_at DESC;
 
 -- name: ListGamesByOwner :many
-SELECT * FROM games WHERE owner_id = $1 ORDER BY created_at DESC;
+-- My games: newest edit first.
+SELECT * FROM games WHERE owner_id = $1 ORDER BY updated_at DESC, id;
+
+-- name: ListOwnerGameGenres :many
+SELECT gg.game_id, ge.id, ge.name, ge.slug FROM game_genres gg
+JOIN genres ge ON ge.id = gg.genre_id
+JOIN games g ON g.id = gg.game_id
+WHERE g.owner_id = $1
+ORDER BY ge.name;
+
+-- name: UnpublishGame :one
+UPDATE games SET status = 'drafted', updated_at = NOW()
+WHERE id = $1 AND owner_id = $2
+RETURNING *;
 
 -- name: UpdateGame :one
 UPDATE games
@@ -39,7 +52,7 @@ UPDATE games SET status = 'published', updated_at = NOW()
 WHERE id = $1 AND owner_id = $2
 RETURNING *;
 
--- name: DeleteGame :exec
+-- name: DeleteGame :execrows
 DELETE FROM games WHERE id = $1 AND owner_id = $2;
 
 -- name: UpdateGamesDevForOwner :exec

@@ -156,6 +156,12 @@ func (stubGameRepo) Publish(context.Context, sqlcgen.PublishGameParams) (sqlcgen
 func (stubGameRepo) Delete(context.Context, sqlcgen.DeleteGameParams) error {
 	panic("not needed in setting tests")
 }
+func (stubGameRepo) Unpublish(context.Context, sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
+	panic("not needed in setting tests")
+}
+func (stubGameRepo) OwnerGenres(context.Context, pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error) {
+	panic("not needed in setting tests")
+}
 func (stubGameRepo) GetRelated(context.Context, pgtype.UUID, []string) ([]sqlcgen.Game, error) {
 	panic("not needed in setting tests")
 }

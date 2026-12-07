@@ -3,6 +3,7 @@ package devsvc_test
 import (
 	"context"
 	"errors"
+	"github.com/jackc/pgx/v5"
 	"testing"
 	"time"
 
@@ -41,20 +42,22 @@ func (s *stubUserRepo) SoftDelete(context.Context, pgtype.UUID) error  { return 
 // --- mock game repository ---
 
 type mockGameRepo struct {
-	createFn           func(ctx context.Context, params sqlcgen.CreateGameParams) (sqlcgen.Game, error)
-	getByIDFn          func(ctx context.Context, id pgtype.UUID) (sqlcgen.Game, error)
-	getBySlugFn        func(ctx context.Context, slug string) (sqlcgen.Game, error)
-	listPublishedFn    func(ctx context.Context) ([]sqlcgen.Game, error)
-	listByOwnerFn      func(ctx context.Context, ownerID pgtype.UUID) ([]sqlcgen.Game, error)
-	updateFn           func(ctx context.Context, params sqlcgen.UpdateGameParams) (sqlcgen.Game, error)
-	publishFn          func(ctx context.Context, params sqlcgen.PublishGameParams) (sqlcgen.Game, error)
-	deleteFn           func(ctx context.Context, params sqlcgen.DeleteGameParams) error
-	getRelatedFn       func(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error)
-	incrementVisitFn   func(ctx context.Context, id pgtype.UUID) error
-	upsertGenresFn     func(ctx context.Context, gameID pgtype.UUID, genreIDs []pgtype.UUID) error
-	upsertPlatformsFn  func(ctx context.Context, gameID pgtype.UUID, platformIDs []pgtype.UUID) error
-	getGenresFn        func(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGameGenresRow, error)
-	getPlatformsFn     func(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGamePlatformsRow, error)
+	unpublishFn       func(ctx context.Context, params sqlcgen.UnpublishGameParams) (sqlcgen.Game, error)
+	ownerGenresFn     func(ctx context.Context, ownerID pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error)
+	createFn          func(ctx context.Context, params sqlcgen.CreateGameParams) (sqlcgen.Game, error)
+	getByIDFn         func(ctx context.Context, id pgtype.UUID) (sqlcgen.Game, error)
+	getBySlugFn       func(ctx context.Context, slug string) (sqlcgen.Game, error)
+	listPublishedFn   func(ctx context.Context) ([]sqlcgen.Game, error)
+	listByOwnerFn     func(ctx context.Context, ownerID pgtype.UUID) ([]sqlcgen.Game, error)
+	updateFn          func(ctx context.Context, params sqlcgen.UpdateGameParams) (sqlcgen.Game, error)
+	publishFn         func(ctx context.Context, params sqlcgen.PublishGameParams) (sqlcgen.Game, error)
+	deleteFn          func(ctx context.Context, params sqlcgen.DeleteGameParams) error
+	getRelatedFn      func(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error)
+	incrementVisitFn  func(ctx context.Context, id pgtype.UUID) error
+	upsertGenresFn    func(ctx context.Context, gameID pgtype.UUID, genreIDs []pgtype.UUID) error
+	upsertPlatformsFn func(ctx context.Context, gameID pgtype.UUID, platformIDs []pgtype.UUID) error
+	getGenresFn       func(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGameGenresRow, error)
+	getPlatformsFn    func(ctx context.Context, gameID pgtype.UUID) ([]sqlcgen.GetGamePlatformsRow, error)
 }
 
 func (m *mockGameRepo) Create(ctx context.Context, params sqlcgen.CreateGameParams) (sqlcgen.Game, error) {
@@ -87,6 +90,17 @@ func (m *mockGameRepo) Publish(ctx context.Context, params sqlcgen.PublishGamePa
 
 func (m *mockGameRepo) Delete(ctx context.Context, params sqlcgen.DeleteGameParams) error {
 	return m.deleteFn(ctx, params)
+}
+
+func (m *mockGameRepo) Unpublish(ctx context.Context, params sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
+	return m.unpublishFn(ctx, params)
+}
+
+func (m *mockGameRepo) OwnerGenres(ctx context.Context, ownerID pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error) {
+	if m.ownerGenresFn == nil {
+		return nil, nil
+	}
+	return m.ownerGenresFn(ctx, ownerID)
 }
 
 func (m *mockGameRepo) GetRelated(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error) {
@@ -146,18 +160,18 @@ var (
 
 func makeGame(status string) sqlcgen.Game {
 	return sqlcgen.Game{
-		ID:      gameID,
-		OwnerID: ownerID,
-		Slug:    "my-game",
-		Name:    "My Game",
-		Dev:     pgtype.Text{String: "Dev Studio", Valid: true},
-		Pitch:   "A short pitch for the game.",
+		ID:          gameID,
+		OwnerID:     ownerID,
+		Slug:        "my-game",
+		Name:        "My Game",
+		Dev:         pgtype.Text{String: "Dev Studio", Valid: true},
+		Pitch:       "A short pitch for the game.",
 		Description: []byte("A longer description of the game."),
-		Bg:      pgtype.Text{String: "#ffffff", Valid: true},
-		Players: pgtype.Text{String: "single-player", Valid: true},
-		Tags:    []string{"action", "rpg"},
-		Status:  status,
-		CreatedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+		Bg:          pgtype.Text{String: "#ffffff", Valid: true},
+		Players:     pgtype.Text{String: "single-player", Valid: true},
+		Tags:        []string{"action", "rpg"},
+		Status:      status,
+		CreatedAt:   pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	}
 }
 
@@ -251,18 +265,18 @@ func TestCreateOrUpdateGame_Create_ThenPublish(t *testing.T) {
 	svc := devsvc.New(repo, newStubUserRepo())
 
 	req := gamedto.CreateOrUpdateGameRequest{
-		Slug:        "my-game",
-		Name:        "My Game",
-		Dev:         "Dev Studio",
-		Pitch:       "A short pitch for the game.",
-		Description: "A longer description of the game.",
-		Bg:          "#ffffff",
-		Players:     "1-4",
-		Banner:      "https://example.com/banner.jpg",
+		Slug:         "my-game",
+		Name:         "My Game",
+		Dev:          "Dev Studio",
+		Pitch:        "A short pitch for the game.",
+		Description:  "A longer description of the game.",
+		Bg:           "#ffffff",
+		Players:      "1-4",
+		Banner:       "https://example.com/banner.jpg",
 		PlayStyleIDs: []string{"33333333-3333-3333-3333-333333333333"},
-		LinkWeb:     "https://example.com/play",
-		GenreIDs:    []string{"11111111-1111-1111-1111-111111111111"},
-		PlatformIDs: []string{"22222222-2222-2222-2222-222222222222"},
+		LinkWeb:      "https://example.com/play",
+		GenreIDs:     []string{"11111111-1111-1111-1111-111111111111"},
+		PlatformIDs:  []string{"22222222-2222-2222-2222-222222222222"},
 	}
 	resp, err := svc.CreateOrUpdateGame(context.Background(), ownerID, req, true)
 	require.NoError(t, err)
@@ -352,18 +366,18 @@ func TestCreateOrUpdateGame_AlreadyPublished_SkipsPublish(t *testing.T) {
 	svc := devsvc.New(repo, newStubUserRepo())
 
 	req := gamedto.CreateOrUpdateGameRequest{
-		ID:          gameID.String(),
-		Name:        "My Game",
-		Dev:         "Dev Studio",
-		Pitch:       "A short pitch for the game.",
-		Description: "A longer description of the game.",
-		Bg:          "#ffffff",
-		Players:     "1-4",
-		Banner:      "https://example.com/banner.jpg",
+		ID:           gameID.String(),
+		Name:         "My Game",
+		Dev:          "Dev Studio",
+		Pitch:        "A short pitch for the game.",
+		Description:  "A longer description of the game.",
+		Bg:           "#ffffff",
+		Players:      "1-4",
+		Banner:       "https://example.com/banner.jpg",
 		PlayStyleIDs: []string{"33333333-3333-3333-3333-333333333333"},
-		LinkWeb:     "https://example.com/play",
-		GenreIDs:    []string{"11111111-1111-1111-1111-111111111111"},
-		PlatformIDs: []string{"22222222-2222-2222-2222-222222222222"},
+		LinkWeb:      "https://example.com/play",
+		GenreIDs:     []string{"11111111-1111-1111-1111-111111111111"},
+		PlatformIDs:  []string{"22222222-2222-2222-2222-222222222222"},
 	}
 	// publish=true but game is already published — Publish should not be called
 	resp, err := svc.CreateOrUpdateGame(context.Background(), ownerID, req, true)
@@ -477,4 +491,53 @@ func TestCreateOrUpdateGame_Publish_ReportsMissingFields(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "publish_incomplete", ae.KindOrDefault())
 	assert.Equal(t, []string{"play_style", "genre", "platform"}, ae.Fields)
+}
+
+func TestDeleteMyGame_NotOwnedIsNotFound(t *testing.T) {
+	repo := &mockGameRepo{
+		deleteFn: func(context.Context, sqlcgen.DeleteGameParams) error { return pgx.ErrNoRows },
+	}
+	err := devsvc.New(repo, newStubUserRepo()).DeleteMyGame(context.Background(), ownerID, gameID.String())
+	ae, ok := domain.AsAppError(err)
+	require.True(t, ok)
+	assert.Equal(t, 404, ae.Code)
+}
+
+func TestUnpublishMyGame(t *testing.T) {
+	repo := &mockGameRepo{
+		unpublishFn: func(_ context.Context, p sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
+			assert.Equal(t, ownerID, p.OwnerID, "ownership is checked in the query")
+			return sqlcgen.Game{ID: gameID, OwnerID: ownerID, Status: "drafted"}, nil
+		},
+	}
+	got, err := devsvc.New(repo, newStubUserRepo()).UnpublishMyGame(context.Background(), ownerID, gameID.String())
+	require.NoError(t, err)
+	assert.Equal(t, "drafted", got.Status)
+
+	repo.unpublishFn = func(context.Context, sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
+		return sqlcgen.Game{}, pgx.ErrNoRows
+	}
+	_, err = devsvc.New(repo, newStubUserRepo()).UnpublishMyGame(context.Background(), ownerID, gameID.String())
+	ae, ok := domain.AsAppError(err)
+	require.True(t, ok)
+	assert.Equal(t, 404, ae.Code)
+}
+
+func TestListMyGames_AttachesGenres(t *testing.T) {
+	other := pgtype.UUID{Bytes: [16]byte{3}, Valid: true}
+	genre := pgtype.UUID{Bytes: [16]byte{9}, Valid: true}
+	repo := &mockGameRepo{
+		listByOwnerFn: func(context.Context, pgtype.UUID) ([]sqlcgen.Game, error) {
+			return []sqlcgen.Game{{ID: gameID, OwnerID: ownerID}, {ID: other, OwnerID: ownerID}}, nil
+		},
+		ownerGenresFn: func(context.Context, pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error) {
+			return []sqlcgen.ListOwnerGameGenresRow{{GameID: gameID, ID: genre, Name: "Puzzle", Slug: "puzzle"}}, nil
+		},
+	}
+	got, err := devsvc.New(repo, newStubUserRepo()).ListMyGames(context.Background(), ownerID)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	require.Len(t, got[0].Genres, 1)
+	assert.Equal(t, "Puzzle", got[0].Genres[0].Name)
+	assert.Empty(t, got[1].Genres)
 }

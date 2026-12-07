@@ -1,10 +1,12 @@
 package devhandler
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
 	"github.com/Jarimnark/sugar-cane-service/internal/httputil"
@@ -18,6 +20,8 @@ func (h *Handler) MountAuthed(r chi.Router) {
 	r.Post("/me/game/screenshot", h.UploadScreenshot)
 	r.Get("/me/game/{id}", h.GetMyGame)
 	r.Delete("/me/game/{id}", h.DeleteMyGame)
+	r.Post("/me/game/{id}/publish", h.PublishMyGame)
+	r.Post("/me/game/{id}/unpublish", h.UnpublishMyGame)
 }
 
 func (h *Handler) ListMyGames(w http.ResponseWriter, r *http.Request) {
@@ -81,4 +85,26 @@ func (h *Handler) DeleteMyGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.Respond(w, http.StatusNoContent, nil)
+}
+
+func (h *Handler) PublishMyGame(w http.ResponseWriter, r *http.Request) {
+	h.setStatus(w, r, h.svc.PublishMyGame)
+}
+
+func (h *Handler) UnpublishMyGame(w http.ResponseWriter, r *http.Request) {
+	h.setStatus(w, r, h.svc.UnpublishMyGame)
+}
+
+func (h *Handler) setStatus(w http.ResponseWriter, r *http.Request, fn func(context.Context, pgtype.UUID, string) (*gamedto.GameResponse, error)) {
+	userID, ok := appmw.UserIDFromCtx(r.Context())
+	if !ok {
+		httputil.RespondError(w, domain.Unauthorized("not authenticated"))
+		return
+	}
+	resp, err := fn(r.Context(), userID, chi.URLParam(r, "id"))
+	if err != nil {
+		httputil.RespondError(w, err)
+		return
+	}
+	httputil.Respond(w, http.StatusOK, resp)
 }

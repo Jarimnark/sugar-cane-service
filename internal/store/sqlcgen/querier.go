@@ -24,7 +24,7 @@ type Querier interface {
 	DecrementLikeCount(ctx context.Context, id pgtype.UUID) error
 	DeleteComment(ctx context.Context, arg DeleteCommentParams) error
 	DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) (int64, error)
-	DeleteGame(ctx context.Context, arg DeleteGameParams) error
+	DeleteGame(ctx context.Context, arg DeleteGameParams) (int64, error)
 	DeleteGameGenres(ctx context.Context, gameID pgtype.UUID) error
 	DeleteGameLike(ctx context.Context, arg DeleteGameLikeParams) (int64, error)
 	DeleteGamePlatforms(ctx context.Context, gameID pgtype.UUID) error
@@ -71,12 +71,14 @@ type Querier interface {
 	InsertSavedGame(ctx context.Context, arg InsertSavedGameParams) error
 	ListCommentsForGameNewest(ctx context.Context, arg ListCommentsForGameNewestParams) ([]ListCommentsForGameNewestRow, error)
 	ListCommentsForGameTop(ctx context.Context, arg ListCommentsForGameTopParams) ([]ListCommentsForGameTopRow, error)
+	// My games: newest edit first.
 	ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error)
 	// Within one filter the values are OR'd; different filters are AND'ed.
 	// q is already LIKE-escaped by the service.
 	ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]ListGamesFilteredRow, error)
 	ListGenres(ctx context.Context) ([]Genre, error)
 	ListOAuthAccountsByUser(ctx context.Context, userID pgtype.UUID) ([]OauthAccount, error)
+	ListOwnerGameGenres(ctx context.Context, ownerID pgtype.UUID) ([]ListOwnerGameGenresRow, error)
 	ListPlatforms(ctx context.Context) ([]Platform, error)
 	ListPlayStyles(ctx context.Context) ([]ListPlayStylesRow, error)
 	ListPlayerCounts(ctx context.Context) ([]ListPlayerCountsRow, error)
@@ -92,6 +94,7 @@ type Querier interface {
 	// Header search: art, name, developer and first genre for up to 5 matches.
 	SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error)
 	TouchSession(ctx context.Context, id string) error
+	UnpublishGame(ctx context.Context, arg UnpublishGameParams) (Game, error)
 	UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, error)
 	UpdateGamesDevForOwner(ctx context.Context, arg UpdateGamesDevForOwnerParams) error
 	UpdateUserPhoto(ctx context.Context, arg UpdateUserPhotoParams) (User, error)

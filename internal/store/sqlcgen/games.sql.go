@@ -76,7 +76,7 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 	return i, err
 }
 
-const deleteGame = `-- name: DeleteGame :exec
+const deleteGame = `-- name: DeleteGame :execrows
 DELETE FROM games WHERE id = $1 AND owner_id = $2
 `
 
@@ -85,9 +85,12 @@ type DeleteGameParams struct {
 	OwnerID pgtype.UUID `json:"owner_id"`
 }
 
-func (q *Queries) DeleteGame(ctx context.Context, arg DeleteGameParams) error {
-	_, err := q.db.Exec(ctx, deleteGame, arg.ID, arg.OwnerID)
-	return err
+func (q *Queries) DeleteGame(ctx context.Context, arg DeleteGameParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGame, arg.ID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteGameGenres = `-- name: DeleteGameGenres :exec
@@ -330,9 +333,10 @@ func (q *Queries) InsertGamePlayStyles(ctx context.Context, arg InsertGamePlaySt
 }
 
 const listGamesByOwner = `-- name: ListGamesByOwner :many
-SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE owner_id = $1 ORDER BY created_at DESC
+SELECT id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url FROM games WHERE owner_id = $1 ORDER BY updated_at DESC, id
 `
 
+// My games: newest edit first.
 func (q *Queries) ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error) {
 	rows, err := q.db.Query(ctx, listGamesByOwner, ownerID)
 	if err != nil {
@@ -366,6 +370,46 @@ func (q *Queries) ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]
 			&i.VideoLinks,
 			&i.Screenshots,
 			&i.BannerUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnerGameGenres = `-- name: ListOwnerGameGenres :many
+SELECT gg.game_id, ge.id, ge.name, ge.slug FROM game_genres gg
+JOIN genres ge ON ge.id = gg.genre_id
+JOIN games g ON g.id = gg.game_id
+WHERE g.owner_id = $1
+ORDER BY ge.name
+`
+
+type ListOwnerGameGenresRow struct {
+	GameID pgtype.UUID `json:"game_id"`
+	ID     pgtype.UUID `json:"id"`
+	Name   string      `json:"name"`
+	Slug   string      `json:"slug"`
+}
+
+func (q *Queries) ListOwnerGameGenres(ctx context.Context, ownerID pgtype.UUID) ([]ListOwnerGameGenresRow, error) {
+	rows, err := q.db.Query(ctx, listOwnerGameGenres, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnerGameGenresRow
+	for rows.Next() {
+		var i ListOwnerGameGenresRow
+		if err := rows.Scan(
+			&i.GameID,
+			&i.ID,
+			&i.Name,
+			&i.Slug,
 		); err != nil {
 			return nil, err
 		}
@@ -438,6 +482,48 @@ type PublishGameParams struct {
 
 func (q *Queries) PublishGame(ctx context.Context, arg PublishGameParams) (Game, error) {
 	row := q.db.QueryRow(ctx, publishGame, arg.ID, arg.OwnerID)
+	var i Game
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Slug,
+		&i.Name,
+		&i.LinkWeb,
+		&i.LinkAndroid,
+		&i.LinkIos,
+		&i.Domain,
+		&i.Dev,
+		&i.Pitch,
+		&i.Description,
+		&i.Bg,
+		&i.Players,
+		&i.Tags,
+		&i.Status,
+		&i.LikeCount,
+		&i.VisitCount,
+		&i.Badge,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VideoLinks,
+		&i.Screenshots,
+		&i.BannerUrl,
+	)
+	return i, err
+}
+
+const unpublishGame = `-- name: UnpublishGame :one
+UPDATE games SET status = 'drafted', updated_at = NOW()
+WHERE id = $1 AND owner_id = $2
+RETURNING id, owner_id, slug, name, link_web, link_android, link_ios, domain, dev, pitch, description, bg, players, tags, status, like_count, visit_count, badge, created_at, updated_at, video_links, screenshots, banner_url
+`
+
+type UnpublishGameParams struct {
+	ID      pgtype.UUID `json:"id"`
+	OwnerID pgtype.UUID `json:"owner_id"`
+}
+
+func (q *Queries) UnpublishGame(ctx context.Context, arg UnpublishGameParams) (Game, error) {
+	row := q.db.QueryRow(ctx, unpublishGame, arg.ID, arg.OwnerID)
 	var i Game
 	err := row.Scan(
 		&i.ID,

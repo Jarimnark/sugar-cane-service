@@ -69,11 +69,13 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
-| GET | /me/game | done | Lists games by owner |
+| GET | /me/game | done | All the owner's games, newest edit first, with `genres`, `visit_count`, `like_count` and `updated_at` |
 | POST | /me/game | done | id="" → create; id=UUID → update; ?publish=true publishes. Missing publish fields → 400 `publish_incomplete` with `fields` |
 | POST | /me/game/screenshot | done | Multipart `file`, `?kind=banner\|screenshot`; jpeg/png/webp; returns `{url}` to put in `banner` / `screenshots[]` |
 | GET | /me/game/:id | done | Owner-only view; 403 if not owner |
-| DELETE | /me/game/:id | done | Owner-enforced by WHERE owner_id=$2 in SQL |
+| DELETE | /me/game/:id | done | Owner-enforced in SQL; 404 when nothing was deleted |
+| POST | /me/game/:id/publish | done | Publishes the saved draft as it is; same checks as the form (400 `publish_incomplete` with `fields`) |
+| POST | /me/game/:id/unpublish | done | Back to draft (FR-DEV-09); likes, comments and saves stay; 404 if not the owner's |
 
 ---
 

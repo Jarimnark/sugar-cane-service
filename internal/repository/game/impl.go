@@ -2,6 +2,7 @@ package gamerepo
 
 import (
 	"context"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -52,8 +53,20 @@ func (r *repo) Publish(ctx context.Context, params sqlcgen.PublishGameParams) (s
 	return r.queries(ctx).PublishGame(ctx, params)
 }
 
+func (r *repo) Unpublish(ctx context.Context, params sqlcgen.UnpublishGameParams) (sqlcgen.Game, error) {
+	return r.queries(ctx).UnpublishGame(ctx, params)
+}
+
 func (r *repo) Delete(ctx context.Context, params sqlcgen.DeleteGameParams) error {
-	return r.queries(ctx).DeleteGame(ctx, params)
+	n, err := r.queries(ctx).DeleteGame(ctx, params)
+	if err == nil && n == 0 {
+		return pgx.ErrNoRows
+	}
+	return err
+}
+
+func (r *repo) OwnerGenres(ctx context.Context, ownerID pgtype.UUID) ([]sqlcgen.ListOwnerGameGenresRow, error) {
+	return r.queries(ctx).ListOwnerGameGenres(ctx, ownerID)
 }
 
 func (r *repo) GetRelated(ctx context.Context, excludeID pgtype.UUID, tags []string) ([]sqlcgen.Game, error) {

@@ -13,4 +13,6 @@ type Service interface {
 	CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req gamedto.CreateOrUpdateGameRequest, publish bool) (*gamedto.GameResponse, error)
 	GetMyGame(ctx context.Context, userID pgtype.UUID, gameID string) (*gamedto.GameResponse, error)
 	DeleteMyGame(ctx context.Context, userID pgtype.UUID, gameID string) error
+	PublishMyGame(ctx context.Context, userID pgtype.UUID, gameID string) (*gamedto.GameResponse, error)
+	UnpublishMyGame(ctx context.Context, userID pgtype.UUID, gameID string) (*gamedto.GameResponse, error)
 }
