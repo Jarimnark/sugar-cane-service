@@ -258,7 +258,7 @@ func (s *svc) List(ctx context.Context, req gamedto.ListRequest, viewer pgtype.U
 		PlayStyles: cleanSlugs(req.PlayStyles),
 		Players:    cleanSlugs(req.Players),
 		Tag:        strings.TrimSpace(req.Tag),
-		Q:          likeEscaper.Replace(strings.TrimSpace(req.Q)),
+		Words:      searchWords(req.Q),
 		Sort:       sort,
 		RowLimit:   int32(limit),
 		RowOffset:  int32((page - 1) * limit),
@@ -280,6 +280,27 @@ func (s *svc) List(ctx context.Context, req gamedto.ListRequest, viewer pgtype.U
 	return &gamedto.ListResponse{Total: total, Items: items}, nil
 }
 
+// maxSearchWords keeps a pasted paragraph from turning into dozens of LIKE scans.
+const maxSearchWords = 5
+
+// searchWords splits a search on spaces (Thai words inside a run are matched as
+// substrings) and LIKE-escapes each word; never nil.
+func searchWords(q string) []string {
+	out := make([]string, 0, maxSearchWords)
+	seen := map[string]bool{}
+	for _, w := range strings.Fields(strings.ToLower(q)) {
+		if seen[w] {
+			continue
+		}
+		seen[w] = true
+		out = append(out, likeEscaper.Replace(w))
+		if len(out) == maxSearchWords {
+			break
+		}
+	}
+	return out
+}
+
 // cleanSlugs drops blanks and duplicates; never nil, so the SQL cardinality check sees an empty array.
 func cleanSlugs(in []string) []string {
 	out := make([]string, 0, len(in))
@@ -296,7 +317,7 @@ func cleanSlugs(in []string) []string {
 }
 
 func (s *svc) Suggest(ctx context.Context, q string) ([]gamedto.SuggestItem, error) {
-	rows, err := s.q.SuggestGames(ctx, strings.TrimSpace(q))
+	rows, err := s.q.SuggestGames(ctx, searchWords(q))
 	if err != nil {
 		return nil, domain.Internal(fmt.Errorf("Suggest: %w", err))
 	}

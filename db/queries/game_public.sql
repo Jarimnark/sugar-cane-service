@@ -9,18 +9,28 @@ UPDATE games SET visit_count = visit_count + 1 WHERE id = $1;
 
 -- name: SuggestGames :many
 -- Header search: art, name, developer and first genre for up to 5 matches.
+-- words: the query split on spaces and LIKE-escaped; every word must match
+-- the name, developer, pitch or a tag. Games whose name has every word come first.
 SELECT g.id, g.slug, g.name, g.dev, g.banner_url,
        COALESCE((SELECT ge.name FROM game_genres gg JOIN genres ge ON ge.id = gg.genre_id
                  WHERE gg.game_id = g.id ORDER BY ge.name LIMIT 1), '')::text AS genre
 FROM games g
 WHERE g.status = 'published'
-  AND $1::text <> ''
-  AND g.name ILIKE '%' || $1::text || '%'
-ORDER BY g.like_count DESC LIMIT 5;
+  AND cardinality(sqlc.arg(words)::text[]) > 0
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(words)::text[]) w WHERE NOT (
+      g.name ILIKE '%' || w || '%'
+      OR COALESCE(g.dev, '') ILIKE '%' || w || '%'
+      OR g.pitch ILIKE '%' || w || '%'
+      OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || w || '%')))
+ORDER BY CASE WHEN EXISTS (SELECT 1 FROM unnest(sqlc.arg(words)::text[]) w
+                 WHERE g.name NOT ILIKE '%' || w || '%') THEN 1 ELSE 0 END, g.like_count DESC, g.id
+LIMIT 5;
 
 -- name: ListGamesFiltered :many
 -- Within one filter the values are OR'd; different filters are AND'ed.
--- q is already LIKE-escaped by the service.
+-- words: the search split on spaces and LIKE-escaped by the service; every word must
+-- match the name, developer, pitch or a tag (Thai has no spaces, so each word is a
+-- substring match). Games whose name has every word are listed first, then the sort.
 SELECT sqlc.embed(g), COUNT(*) OVER ()::int AS total
 FROM games g
 WHERE g.status = 'published'
@@ -36,11 +46,14 @@ WHERE g.status = 'published'
   AND (cardinality(sqlc.arg(players)::text[]) = 0 OR g.players = ANY (sqlc.arg(players)::text[]))
   AND (sqlc.arg(tag)::text = '' OR EXISTS (
     SELECT 1 FROM unnest(g.tags) t WHERE lower(t) = lower(sqlc.arg(tag)::text)))
-  AND (sqlc.arg(q)::text = ''
-    OR g.name ILIKE '%' || sqlc.arg(q)::text || '%'
-    OR g.dev ILIKE '%' || sqlc.arg(q)::text || '%'
-    OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || sqlc.arg(q)::text || '%'))
+  AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(words)::text[]) w WHERE NOT (
+      g.name ILIKE '%' || w || '%'
+      OR COALESCE(g.dev, '') ILIKE '%' || w || '%'
+      OR g.pitch ILIKE '%' || w || '%'
+      OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || w || '%')))
 ORDER BY
+  CASE WHEN EXISTS (SELECT 1 FROM unnest(sqlc.arg(words)::text[]) w
+                 WHERE g.name NOT ILIKE '%' || w || '%') THEN 1 ELSE 0 END,
   CASE WHEN sqlc.arg(sort)::text = 'popular'    THEN g.visit_count END DESC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'most_liked' THEN g.like_count  END DESC NULLS LAST,
   g.created_at DESC, g.id

@@ -74,7 +74,9 @@ type Querier interface {
 	// My games: newest edit first.
 	ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error)
 	// Within one filter the values are OR'd; different filters are AND'ed.
-	// q is already LIKE-escaped by the service.
+	// words: the search split on spaces and LIKE-escaped by the service; every word must
+	// match the name, developer, pitch or a tag (Thai has no spaces, so each word is a
+	// substring match). Games whose name has every word are listed first, then the sort.
 	ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]ListGamesFilteredRow, error)
 	ListGenres(ctx context.Context) ([]Genre, error)
 	ListOAuthAccountsByUser(ctx context.Context, userID pgtype.UUID) ([]OauthAccount, error)
@@ -94,7 +96,9 @@ type Querier interface {
 	RecordGameEvent(ctx context.Context, arg RecordGameEventParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id pgtype.UUID) error
 	// Header search: art, name, developer and first genre for up to 5 matches.
-	SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error)
+	// words: the query split on spaces and LIKE-escaped; every word must match
+	// the name, developer, pitch or a tag. Games whose name has every word come first.
+	SuggestGames(ctx context.Context, words []string) ([]SuggestGamesRow, error)
 	TouchSession(ctx context.Context, id string) error
 	UnpublishGame(ctx context.Context, arg UnpublishGameParams) (Game, error)
 	// Delete account: the person's games leave the shelf but stay restorable by support.

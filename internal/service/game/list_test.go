@@ -29,7 +29,7 @@ func TestList_NormalisesFiltersAndReturnsTotal(t *testing.T) {
 	}}
 	resp, err := gamesvc.New(&mockGameRepo{}, nil, q).List(context.Background(), gamedto.ListRequest{
 		Genres: []string{" Puzzle ", "puzzle", "", "action"},
-		Q:      "100%_off",
+		Q:      "  แมว  100%_off แมว Jump a b c ",
 		Page:   3,
 		Limit:  10,
 		Sort:   "bogus",
@@ -47,8 +47,15 @@ func TestList_NormalisesFiltersAndReturnsTotal(t *testing.T) {
 	if p.Platforms == nil || len(p.Platforms) != 0 {
 		t.Fatal("empty filters must be empty arrays, not nil")
 	}
-	if p.Q != `100\%\_off` {
-		t.Fatalf("q not LIKE-escaped: %q", p.Q)
+	// Split on spaces, lower-cased, de-duplicated, LIKE-escaped, at most 5 words.
+	want := []string{"แมว", `100\%\_off`, "jump", "a", "b"}
+	if len(p.Words) != len(want) {
+		t.Fatalf("words = %q, want %q", p.Words, want)
+	}
+	for i := range want {
+		if p.Words[i] != want[i] {
+			t.Fatalf("words = %q, want %q", p.Words, want)
+		}
 	}
 	if p.RowOffset != 20 || p.RowLimit != 10 || p.Sort != "popular" {
 		t.Fatalf("paging/sort = %d/%d/%s", p.RowOffset, p.RowLimit, p.Sort)

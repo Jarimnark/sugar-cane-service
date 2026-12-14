@@ -257,11 +257,14 @@ WHERE g.status = 'published'
   AND (cardinality($4::text[]) = 0 OR g.players = ANY ($4::text[]))
   AND ($5::text = '' OR EXISTS (
     SELECT 1 FROM unnest(g.tags) t WHERE lower(t) = lower($5::text)))
-  AND ($6::text = ''
-    OR g.name ILIKE '%' || $6::text || '%'
-    OR g.dev ILIKE '%' || $6::text || '%'
-    OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || $6::text || '%'))
+  AND NOT EXISTS (SELECT 1 FROM unnest($6::text[]) w WHERE NOT (
+      g.name ILIKE '%' || w || '%'
+      OR COALESCE(g.dev, '') ILIKE '%' || w || '%'
+      OR g.pitch ILIKE '%' || w || '%'
+      OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || w || '%')))
 ORDER BY
+  CASE WHEN EXISTS (SELECT 1 FROM unnest($6::text[]) w
+                 WHERE g.name NOT ILIKE '%' || w || '%') THEN 1 ELSE 0 END,
   CASE WHEN $7::text = 'popular'    THEN g.visit_count END DESC NULLS LAST,
   CASE WHEN $7::text = 'most_liked' THEN g.like_count  END DESC NULLS LAST,
   g.created_at DESC, g.id
@@ -274,7 +277,7 @@ type ListGamesFilteredParams struct {
 	PlayStyles []string `json:"play_styles"`
 	Players    []string `json:"players"`
 	Tag        string   `json:"tag"`
-	Q          string   `json:"q"`
+	Words      []string `json:"words"`
 	Sort       string   `json:"sort"`
 	RowOffset  int32    `json:"row_offset"`
 	RowLimit   int32    `json:"row_limit"`
@@ -286,7 +289,9 @@ type ListGamesFilteredRow struct {
 }
 
 // Within one filter the values are OR'd; different filters are AND'ed.
-// q is already LIKE-escaped by the service.
+// words: the search split on spaces and LIKE-escaped by the service; every word must
+// match the name, developer, pitch or a tag (Thai has no spaces, so each word is a
+// substring match). Games whose name has every word are listed first, then the sort.
 func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredParams) ([]ListGamesFilteredRow, error) {
 	rows, err := q.db.Query(ctx, listGamesFiltered,
 		arg.Genres,
@@ -294,7 +299,7 @@ func (q *Queries) ListGamesFiltered(ctx context.Context, arg ListGamesFilteredPa
 		arg.PlayStyles,
 		arg.Players,
 		arg.Tag,
-		arg.Q,
+		arg.Words,
 		arg.Sort,
 		arg.RowOffset,
 		arg.RowLimit,
@@ -399,9 +404,15 @@ SELECT g.id, g.slug, g.name, g.dev, g.banner_url,
                  WHERE gg.game_id = g.id ORDER BY ge.name LIMIT 1), '')::text AS genre
 FROM games g
 WHERE g.status = 'published'
-  AND $1::text <> ''
-  AND g.name ILIKE '%' || $1::text || '%'
-ORDER BY g.like_count DESC LIMIT 5
+  AND cardinality($1::text[]) > 0
+  AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) w WHERE NOT (
+      g.name ILIKE '%' || w || '%'
+      OR COALESCE(g.dev, '') ILIKE '%' || w || '%'
+      OR g.pitch ILIKE '%' || w || '%'
+      OR EXISTS (SELECT 1 FROM unnest(g.tags) t WHERE t ILIKE '%' || w || '%')))
+ORDER BY CASE WHEN EXISTS (SELECT 1 FROM unnest($1::text[]) w
+                 WHERE g.name NOT ILIKE '%' || w || '%') THEN 1 ELSE 0 END, g.like_count DESC, g.id
+LIMIT 5
 `
 
 type SuggestGamesRow struct {
@@ -414,8 +425,10 @@ type SuggestGamesRow struct {
 }
 
 // Header search: art, name, developer and first genre for up to 5 matches.
-func (q *Queries) SuggestGames(ctx context.Context, dollar_1 string) ([]SuggestGamesRow, error) {
-	rows, err := q.db.Query(ctx, suggestGames, dollar_1)
+// words: the query split on spaces and LIKE-escaped; every word must match
+// the name, developer, pitch or a tag. Games whose name has every word come first.
+func (q *Queries) SuggestGames(ctx context.Context, words []string) ([]SuggestGamesRow, error) {
+	rows, err := q.db.Query(ctx, suggestGames, words)
 	if err != nil {
 		return nil, err
 	}
