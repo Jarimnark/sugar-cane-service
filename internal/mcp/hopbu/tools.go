@@ -114,7 +114,7 @@ func baseTools(d Deps) []mcp.Tool {
 		},
 		{
 			Name: "upload_image_from_url",
-			Description: "Download an image (JPEG, PNG or WebP, max 2 MB) from a public URL and store it on Hopbu. " +
+			Description: "Download an image (JPEG, PNG or WebP, max 5 MB) from a public URL and store it on Hopbu. " +
 				"Returns the Hopbu URL to use as save_game banner or screenshots. Banners should be 16:9.",
 			InputSchema: objectSchema(map[string]any{
 				"image_url": prop("string", "Public http(s) URL of the image."),
@@ -368,16 +368,16 @@ func stringArray(desc string) map[string]any {
 func saveGameSchema() map[string]any {
 	return objectSchema(map[string]any{
 		"id":             prop("string", "Game id to update. Omit to create a new game."),
-		"name":           prop("string", "Game name (2-255 chars). Required when creating."),
+		"name":           prop("string", "Game name (2-100 chars). Required when creating."),
 		"slug":           prop("string", "URL slug for a new game. Generated from the name when omitted."),
-		"pitch":          prop("string", "One-line pitch shown on game cards (10-160 chars). Required when creating."),
-		"description":    prop("string", "Description, up to 2000 chars. HTML like the site editor makes (<p>, <h3>, <ul><li>, <strong>, <u>) or plain text. Required when creating."),
+		"pitch":          prop("string", "One-line pitch shown on game cards; keep it under 80 chars (max 120). Needed to publish, optional for a draft."),
+		"description":    prop("string", "Description, optional. Either HTML using only <h2>, <h3>, <p>, <br>, <strong>, <em>, <u>, <ul>/<ol> with <li> (the site editor's format; anything else, attributes and links are removed) or plain text (a blank line starts a new paragraph). Up to 5000 characters of visible text."),
 		"dev":            prop("string", "Developer/creator name. Defaults to the account's display name."),
 		"link_web":       prop("string", "https URL where the game can be played in a browser."),
 		"link_android":   prop("string", "Google Play URL."),
 		"link_ios":       prop("string", "App Store URL."),
 		"banner":         prop("string", "Banner image URL (16:9) from upload_image_from_url."),
-		"screenshots":    stringArray("Screenshot URLs from upload_image_from_url (up to 6). Replaces the whole list."),
+		"screenshots":    stringArray("Screenshot URLs from upload_image_from_url (up to 8). Replaces the whole list."),
 		"video_links":    stringArray("YouTube or Google Drive trailer links (up to 3). Replaces the whole list."),
 		"genres":         stringArray("1-3 genre names or slugs, e.g. [\"MMORPG\", \"Adventure\"]. See list_options."),
 		"platforms":      stringArray("Platform names or slugs, e.g. [\"Web game\", \"Mobile game\", \"PC game\"]."),

@@ -17,6 +17,7 @@ import (
 	"github.com/Jarimnark/sugar-cane-service/internal/gamemap"
 	gamerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/game"
 	userrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/user"
+	"github.com/Jarimnark/sugar-cane-service/internal/richtext"
 	"github.com/Jarimnark/sugar-cane-service/internal/store/sqlcgen"
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
 )
@@ -128,7 +129,12 @@ func (s *svc) CreateOrUpdateGame(ctx context.Context, userID pgtype.UUID, req ga
 		return nil, err
 	}
 
-	descJSON, err := json.Marshal(req.Description)
+	// Every writer (web editor, REST, MCP) goes through here, so this is where HTML is made safe.
+	desc, descChars := richtext.Clean(req.Description)
+	if descChars > richtext.MaxTextChars {
+		return nil, domain.Invalid(fmt.Sprintf("description is longer than %d characters", richtext.MaxTextChars), []string{"description"}, nil).WithKind("too_long")
+	}
+	descJSON, err := json.Marshal(desc)
 	if err != nil {
 		return nil, domain.BadRequest("invalid description", err)
 	}

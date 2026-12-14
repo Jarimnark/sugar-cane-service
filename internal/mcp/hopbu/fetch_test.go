@@ -72,7 +72,7 @@ func TestFetch(t *testing.T) {
 	if _, _, err := f.Fetch(ctx, srv.URL+"/page"); err == nil || !strings.Contains(err.Error(), "unsupported") {
 		t.Errorf("page: %v", err)
 	}
-	if _, _, err := f.Fetch(ctx, srv.URL+"/big.png"); err == nil || !strings.Contains(err.Error(), "2 MB") {
+	if _, _, err := f.Fetch(ctx, srv.URL+"/big.png"); err == nil || !strings.Contains(err.Error(), "5 MB") {
 		t.Errorf("big: %v", err)
 	}
 	if _, _, err := f.Fetch(ctx, srv.URL+"/missing"); err == nil || !strings.Contains(err.Error(), "404") {

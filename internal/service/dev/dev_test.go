@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"strings"
 	"testing"
 	"time"
 
@@ -576,3 +577,37 @@ func TestCreateOrUpdateGame_PublishNeedsPitch(t *testing.T) {
 }
 
 func (m *mockGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }
+
+// Web editor, REST and MCP all save through CreateOrUpdateGame, so this is the one place
+// descriptions are made safe.
+func TestCreateOrUpdateGame_CleansDescription(t *testing.T) {
+	var stored []byte
+	repo := &mockGameRepo{
+		createFn: func(_ context.Context, p sqlcgen.CreateGameParams) (sqlcgen.Game, error) {
+			stored = p.Description
+			return makeGame("draft"), nil
+		},
+	}
+	svc := devsvc.New(repo, newStubUserRepo())
+	req := gamedto.CreateOrUpdateGameRequest{
+		Slug: "my-game", Name: "My Game", Dev: "Dev Studio",
+		Description: `<h2 style="x">วิธีเล่น</h2><p onclick="a()"><em>กด</em> <a href="javascript:x">A</a></p><script>alert(1)</script>`,
+	}
+	_, err := svc.CreateOrUpdateGame(context.Background(), ownerID, req, false)
+	require.NoError(t, err)
+	assert.JSONEq(t, `"<h2>วิธีเล่น</h2><p><em>กด</em> A</p>"`, string(stored))
+}
+
+func TestCreateOrUpdateGame_RejectsTooLongDescription(t *testing.T) {
+	repo := &mockGameRepo{createFn: func(context.Context, sqlcgen.CreateGameParams) (sqlcgen.Game, error) {
+		t.Fatal("must not save")
+		return sqlcgen.Game{}, nil
+	}}
+	svc := devsvc.New(repo, newStubUserRepo())
+	req := gamedto.CreateOrUpdateGameRequest{Slug: "my-game", Name: "My Game", Dev: "Dev Studio",
+		Description: "<p>" + strings.Repeat("ก", 5001) + "</p>"}
+	_, err := svc.CreateOrUpdateGame(context.Background(), ownerID, req, false)
+	ae, ok := domain.AsAppError(err)
+	require.True(t, ok, "want AppError, got %v", err)
+	assert.Equal(t, []string{"description"}, ae.Fields)
+}

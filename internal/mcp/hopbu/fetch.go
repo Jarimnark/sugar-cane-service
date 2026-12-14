@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Jarimnark/sugar-cane-service/internal/httputil"
 	"io"
 	"net"
 	"net/http"
@@ -12,8 +13,8 @@ import (
 	"time"
 )
 
-// MaxImageBytes matches the 2 MB limit of the browser upload endpoint.
-const MaxImageBytes = 2 << 20
+// MaxImageBytes matches the limit of the browser upload endpoint.
+const MaxImageBytes = httputil.MaxImageSize
 
 var allowedImageTypes = map[string]bool{
 	"image/jpeg": true,
@@ -100,7 +101,7 @@ func (f *ImageFetcher) Fetch(ctx context.Context, rawURL string) ([]byte, string
 		return nil, "", fmt.Errorf("download image: HTTP %d", resp.StatusCode)
 	}
 	if resp.ContentLength > MaxImageBytes {
-		return nil, "", fmt.Errorf("image is %d bytes; the limit is 2 MB", resp.ContentLength)
+		return nil, "", fmt.Errorf("image is %d bytes; the limit is %d MB", resp.ContentLength, MaxImageBytes>>20)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxImageBytes+1))
@@ -108,7 +109,7 @@ func (f *ImageFetcher) Fetch(ctx context.Context, rawURL string) ([]byte, string
 		return nil, "", fmt.Errorf("read image: %w", err)
 	}
 	if len(body) > MaxImageBytes {
-		return nil, "", errors.New("image is larger than the 2 MB limit")
+		return nil, "", fmt.Errorf("image is larger than the %d MB limit", MaxImageBytes>>20)
 	}
 
 	contentType := http.DetectContentType(body)
