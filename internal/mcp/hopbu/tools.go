@@ -46,6 +46,8 @@ type Deps struct {
 	Media    Media
 	Fetcher  Fetcher
 	Validate func(any) error
+	// Sampler enables the temporary sample_* tools when non-nil.
+	Sampler Sampler
 }
 
 // Instructions is sent to the client on initialize.
@@ -56,6 +58,10 @@ To edit, call save_game with the game's id and only the fields to change.`
 
 // Tools returns the MCP tools.
 func Tools(d Deps) []mcp.Tool {
+	return append(baseTools(d), sampleTools(d.Sampler)...)
+}
+
+func baseTools(d Deps) []mcp.Tool {
 	return []mcp.Tool{
 		{
 			Name:        "list_options",

@@ -158,6 +158,9 @@ the draft should be sitting there, ready to publish.
 | `get_my_game` | Full editor view of one game by id. | Use this before a partial `save_game` so the model sees the current state. |
 | `save_game` | Create or update one game. Omit `id` to create; include `id` to update. Send `publish: true` when ready; the server enforces the publish rules (banner + ≥1 link + ≥1 genre + ≥1 platform + 1..3 play styles). | Genres, platforms, and play styles accept names, slugs, or UUIDs. |
 | `upload_image_from_url` | Server downloads a public JPG/PNG/WebP (up to 2 MB) and stores it in S3/MinIO, returns the URL to paste back into `save_game`. | Refuses private/internal IPs; use a public URL. |
+| `sample_list_game_stats` | **Temporary, test only.** Lists games with `like_count`, `visit_count` and 7-day views. | Use it to choose which games to change. |
+| `sample_adjust_likes` | **Temporary, test only.** `game` (id or slug), `action` (`add`/`remove`), `count`: changes `like_count` on any game (Most liked). | Creates no rows in `game_likes`. Counts never go below 0. |
+| `sample_adjust_visits` | **Temporary, test only.** Same arguments plus optional `spread_hours`: changes `visit_count` (Popular) and adds or deletes `game_events` views with `viewer_key='mcp-sample'` (Trending). | How to remove them: [mcp-sample-tools.md](mcp-sample-tools.md). |
 
 ## Troubleshooting
 
