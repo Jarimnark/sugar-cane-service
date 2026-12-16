@@ -94,18 +94,6 @@ type Querier interface {
 	// Inserts the event unless the same viewer already recorded the same kind for
 	// this game in the last 30 minutes. Returns no rows when it was a duplicate.
 	RecordGameEvent(ctx context.Context, arg RecordGameEventParams) (int64, error)
-	SampleAdjustLikeCount(ctx context.Context, arg SampleAdjustLikeCountParams) error
-	SampleAdjustVisitCount(ctx context.Context, arg SampleAdjustVisitCountParams) error
-	// Deletes up to n of the newest sample view events of a game.
-	SampleDeleteViewEvents(ctx context.Context, arg SampleDeleteViewEventsParams) (int64, error)
-	// TEMPORARY: queries for the MCP sampling tools (internal/mcp/hopbu/sample.go).
-	// Remove this file with those tools once sampling is done.
-	// One game by id or slug with its counters and 7-day views.
-	SampleGetGameStats(ctx context.Context, ref string) (SampleGetGameStatsRow, error)
-	// n view events tagged viewer_key 'mcp-sample', spread at random over the
-	// last spread_hours (0 = all now). They count toward 7-day Trending.
-	SampleInsertViewEvents(ctx context.Context, arg SampleInsertViewEventsParams) (int64, error)
-	SampleListGameStats(ctx context.Context, rowLimit int32) ([]SampleListGameStatsRow, error)
 	SoftDeleteUser(ctx context.Context, id pgtype.UUID) error
 	// Header search: art, name, developer and first genre for up to 5 matches.
 	// words: the query split on spaces and LIKE-escaped; every word must match
