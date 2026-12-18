@@ -29,13 +29,14 @@ import (
 type fakeUserRepo struct {
 	updateProfileFn func(ctx context.Context, params sqlcgen.UpdateUserProfileParams) (sqlcgen.User, error)
 	anonymizeFn     func(ctx context.Context, id pgtype.UUID, displayName string) error
+	getByIDFn       func(ctx context.Context, id pgtype.UUID) (sqlcgen.User, error)
 }
 
 func (f *fakeUserRepo) Create(_ context.Context, _ sqlcgen.CreateUserParams) (sqlcgen.User, error) {
 	panic("not needed in setting tests")
 }
-func (f *fakeUserRepo) GetByID(_ context.Context, _ pgtype.UUID) (sqlcgen.User, error) {
-	panic("not needed in setting tests")
+func (f *fakeUserRepo) GetByID(ctx context.Context, id pgtype.UUID) (sqlcgen.User, error) {
+	return f.getByIDFn(ctx, id)
 }
 func (f *fakeUserRepo) GetByEmail(_ context.Context, _ string) (sqlcgen.User, error) {
 	panic("not needed in setting tests")
@@ -219,7 +220,7 @@ var _ gamerepo.Repository = stubGameRepo{}
 // newSvc builds a setting service with the provided fakes and nil pool.
 // Tests that exercise DeleteAccount must provide their own pool — see TestDeleteAccount.
 func newSvc(users userrepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository) settingsvc.Service {
-	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, &fakeFeedbackRepo{}, nil)
+	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, &fakeFeedbackRepo{}, nil, nil)
 }
 
 // ---------------------------------------------------------------------------
@@ -390,8 +391,25 @@ func TestRemoveConnection_RefusesLastProvider(t *testing.T) {
 
 func (stubGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }
 
+// fakeAvatars implements settingsvc.AvatarStore: our URLs start with ours/.
+type fakeAvatars struct {
+	deleted []string
+	err     error
+}
+
+func (f *fakeAvatars) KeyForURL(rawURL, prefix string) (string, bool) {
+	key, ok := strings.CutPrefix(rawURL, "http://media/hopbu/")
+	return key, ok && strings.HasPrefix(key, prefix+"/")
+}
+func (f *fakeAvatars) DeleteObject(_ context.Context, key string) error {
+	f.deleted = append(f.deleted, key)
+	return f.err
+}
+
+var _ settingsvc.AvatarStore = (*fakeAvatars)(nil)
+
 // deleteAccountFakes records which DeleteAccount steps ran, in order.
-func deleteAccountFakes(t *testing.T, failAt string) (settingsvc.Service, *[]string) {
+func deleteAccountFakes(t *testing.T, failAt, photoURL string, avatars settingsvc.AvatarStore) (settingsvc.Service, *[]string) {
 	t.Helper()
 	uid := testUserID()
 	var steps []string
@@ -405,35 +423,77 @@ func deleteAccountFakes(t *testing.T, failAt string) (settingsvc.Service, *[]str
 		}
 		return nil
 	}
-	users := &fakeUserRepo{anonymizeFn: func(_ context.Context, id pgtype.UUID, name string) error {
-		if name != "บัญชีที่ลบแล้ว" {
-			t.Errorf("anonymized display name = %q", name)
-		}
-		return step("anonymize", id)
-	}}
+	users := &fakeUserRepo{
+		getByIDFn: func(_ context.Context, id pgtype.UUID) (sqlcgen.User, error) {
+			return sqlcgen.User{ID: id, PhotoUrl: pgtype.Text{String: photoURL, Valid: photoURL != ""}}, step("read", id)
+		},
+		anonymizeFn: func(_ context.Context, id pgtype.UUID, name string) error {
+			if name != "บัญชีที่ลบแล้ว" {
+				t.Errorf("anonymized display name = %q", name)
+			}
+			return step("anonymize", id)
+		},
+	}
 	oauths := &fakeOAuthRepo{deleteAllForUserFn: func(_ context.Context, id pgtype.UUID) error { return step("oauth", id) }}
 	sessions := &fakeSessionRepo{deleteAllForUserFn: func(_ context.Context, id pgtype.UUID) error { return step("sessions", id) }}
 	feedback := &fakeFeedbackRepo{detachUserFn: func(_ context.Context, id pgtype.UUID) error { return step("feedback", id) }}
-	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, feedback, nil), &steps
+	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, feedback, avatars, nil), &steps
 }
 
 func TestDeleteAccount_RemovesPersonalData(t *testing.T) {
-	svc, steps := deleteAccountFakes(t, "")
+	svc, steps := deleteAccountFakes(t, "", "", nil)
 	if err := settingsvc.DeleteAccountSteps(svc, context.Background(), testUserID()); err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprint(*steps); got != "[sessions oauth feedback anonymize]" {
+	if got := fmt.Sprint(*steps); got != "[read sessions oauth feedback anonymize]" {
 		t.Errorf("steps = %s", got)
 	}
 }
 
 func TestDeleteAccount_StopsAtFirstError(t *testing.T) {
-	svc, steps := deleteAccountFakes(t, "oauth")
+	avatars := &fakeAvatars{}
+	svc, steps := deleteAccountFakes(t, "oauth", "http://media/hopbu/avatars/a.webp", avatars)
 	err := settingsvc.DeleteAccountSteps(svc, context.Background(), testUserID())
 	if err == nil || !strings.Contains(err.Error(), "delete oauth accounts") {
 		t.Fatalf("err = %v", err)
 	}
-	if got := fmt.Sprint(*steps); got != "[sessions oauth]" {
+	if got := fmt.Sprint(*steps); got != "[read sessions oauth]" {
 		t.Errorf("steps after failure = %s (nothing may run after a failed step)", got)
+	}
+	if len(avatars.deleted) != 0 {
+		t.Errorf("avatar deleted although the account was not: %v", avatars.deleted)
+	}
+}
+
+func TestDeleteAccount_DeletesOnlyOurAvatar(t *testing.T) {
+	cases := []struct {
+		name, photo string
+		want        []string
+		storeErr    error
+	}{
+		{"uploaded avatar", "http://media/hopbu/avatars/a.webp", []string{"avatars/a.webp"}, nil},
+		{"google photo", "https://lh3.googleusercontent.com/a/xyz", nil, nil},
+		{"facebook photo", "https://platform-lookaside.fbsbx.com/x.jpg", nil, nil},
+		{"our bucket, not an avatar", "http://media/hopbu/banners/b.webp", nil, nil},
+		{"no photo", "", nil, nil},
+		{"storage error is only logged", "http://media/hopbu/avatars/a.webp", []string{"avatars/a.webp"}, errors.New("s3 down")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			avatars := &fakeAvatars{err: tc.storeErr}
+			svc, _ := deleteAccountFakes(t, "", tc.photo, avatars)
+			if err := settingsvc.DeleteAccountSteps(svc, context.Background(), testUserID()); err != nil {
+				t.Fatalf("delete must not fail: %v", err)
+			}
+			if fmt.Sprint(avatars.deleted) != fmt.Sprint(tc.want) {
+				t.Errorf("deleted = %v, want %v", avatars.deleted, tc.want)
+			}
+		})
+	}
+
+	// Storage down at startup: nothing to call, account still deleted.
+	svc, _ := deleteAccountFakes(t, "", "http://media/hopbu/avatars/a.webp", nil)
+	if err := settingsvc.DeleteAccountSteps(svc, context.Background(), testUserID()); err != nil {
+		t.Fatal(err)
 	}
 }

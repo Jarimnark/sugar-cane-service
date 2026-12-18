@@ -2,8 +2,11 @@ package settingsvc
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -22,18 +25,31 @@ import (
 // comments stay, so this is what they show as the author.
 const DeletedDisplayName = "บัญชีที่ลบแล้ว"
 
+// avatarPrefix is the storage folder avatar uploads go to (POST /me/avatar).
+const avatarPrefix = "avatars"
+
+// AvatarStore removes uploaded avatar files. storage.Client satisfies it.
+type AvatarStore interface {
+	// KeyForURL returns the object key when rawURL is one of our uploads
+	// under prefix; false for anything else (e.g. a Google photo).
+	KeyForURL(rawURL, prefix string) (string, bool)
+	DeleteObject(ctx context.Context, key string) error
+}
+
 type svc struct {
 	users    userrepo.Repository
 	games    gamerepo.Repository
 	oauths   oauthrepo.Repository
 	sessions sessionrepo.Repository
 	feedback feedbackrepo.Repository
+	avatars  AvatarStore // nil when storage is down
 	pool     *pgxpool.Pool
 }
 
 // New constructs the setting service with all required dependencies.
-func New(users userrepo.Repository, games gamerepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository, feedback feedbackrepo.Repository, pool *pgxpool.Pool) Service {
-	return &svc{users: users, games: games, oauths: oauths, sessions: sessions, feedback: feedback, pool: pool}
+// avatars may be nil (storage unavailable); avatar files are then kept.
+func New(users userrepo.Repository, games gamerepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository, feedback feedbackrepo.Repository, avatars AvatarStore, pool *pgxpool.Pool) Service {
+	return &svc{users: users, games: games, oauths: oauths, sessions: sessions, feedback: feedback, avatars: avatars, pool: pool}
 }
 
 func (s *svc) CreateProfile(ctx context.Context, userID pgtype.UUID, req userdto.UpdateProfileRequest) (*userdto.UserResponse, error) {
@@ -94,42 +110,73 @@ func (s *svc) DeleteAccount(ctx context.Context, userID pgtype.UUID) error {
 	}
 	defer tx.Rollback(ctx)
 
-	if err := s.deleteAccount(dbutil.WithTx(ctx, tx), userID); err != nil {
+	photoURL, err := s.deleteAccount(dbutil.WithTx(ctx, tx), userID)
+	if err != nil {
 		return err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("DeleteAccount: commit: %w", err)
 	}
+	s.deleteAvatar(ctx, userID, photoURL)
 	return nil
 }
 
-// deleteAccount does the work of DeleteAccount; ctx carries the transaction.
-// Games and comments are kept (games go back to draft); everything that
-// identifies the person is removed (PDPA, Facebook data deletion).
-func (s *svc) deleteAccount(ctx context.Context, userID pgtype.UUID) error {
+// deleteAvatar removes the uploaded avatar file after the account is gone.
+// The deletion is already committed, so a failure here is only logged.
+func (s *svc) deleteAvatar(ctx context.Context, userID pgtype.UUID, photoURL string) {
+	if photoURL == "" {
+		return
+	}
+	if s.avatars == nil {
+		slog.Warn("delete account: storage unavailable, avatar file kept", "user_id", userID, "photo_url", photoURL)
+		return
+	}
+	key, ok := s.avatars.KeyForURL(photoURL, avatarPrefix)
+	if !ok {
+		return // not ours, e.g. a Google or Facebook profile photo
+	}
+	if err := s.avatars.DeleteObject(ctx, key); err != nil {
+		slog.Error("delete account: delete avatar file", "error", err, "user_id", userID, "key", key)
+	}
+}
+
+// deleteAccount does the database work of DeleteAccount; ctx carries the
+// transaction. Games and comments are kept (games go back to draft);
+// everything that identifies the person is removed (PDPA, Facebook data
+// deletion). It returns the photo_url the user had, read before it is wiped.
+func (s *svc) deleteAccount(ctx context.Context, userID pgtype.UUID) (string, error) {
+	var photoURL string
+	u, err := s.users.GetByID(ctx, userID)
+	switch {
+	case err == nil:
+		photoURL = u.PhotoUrl.String
+	case !errors.Is(err, pgx.ErrNoRows):
+		return "", fmt.Errorf("DeleteAccount: get user: %w", err)
+	}
+
 	if err := s.sessions.DeleteAllForUser(ctx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: delete sessions: %w", err)
+		return "", fmt.Errorf("DeleteAccount: delete sessions: %w", err)
 	}
 
 	if err := s.games.UnpublishAllForOwner(ctx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: unpublish games: %w", err)
+		return "", fmt.Errorf("DeleteAccount: unpublish games: %w", err)
 	}
 
 	// Without the provider links, signing in again with the same Google /
 	// Facebook / Discord account creates a fresh Hopbu account.
 	if err := s.oauths.DeleteAllForUser(ctx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: delete oauth accounts: %w", err)
+		return "", fmt.Errorf("DeleteAccount: delete oauth accounts: %w", err)
 	}
 
 	if err := s.feedback.DetachUser(ctx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: detach feedback: %w", err)
+		return "", fmt.Errorf("DeleteAccount: detach feedback: %w", err)
 	}
 
 	if err := s.users.Anonymize(ctx, userID, DeletedDisplayName); err != nil {
-		return fmt.Errorf("DeleteAccount: anonymize user: %w", err)
+		return "", fmt.Errorf("DeleteAccount: anonymize user: %w", err)
 	}
-	return nil
+	return photoURL, nil
 }
 
 // userToDTO converts a sqlcgen.User to the shared UserResponse DTO.

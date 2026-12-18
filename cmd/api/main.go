@@ -97,7 +97,12 @@ func main() {
 	userService := usersvc.New(users, sessions, oauths, pool)
 	gameService := gamesvc.New(games, sessions, q)
 	authService := authsvc.New(userService, cfg)
-	settingService := settingsvc.New(users, games, oauths, sessions, feedbacks, pool)
+	// Assign only when non-nil so a missing client stays a nil interface.
+	var avatarStore settingsvc.AvatarStore
+	if storageClient != nil {
+		avatarStore = storageClient
+	}
+	settingService := settingsvc.New(users, games, oauths, sessions, feedbacks, avatarStore, pool)
 	listService := listsvc.New(likes, saved, pool)
 	devService := devsvc.New(games, users)
 	commentService := commentsvc.New(comments, pool)

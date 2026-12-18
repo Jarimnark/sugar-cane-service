@@ -78,11 +78,50 @@ func (c *Client) PutObject(ctx context.Context, prefix string, reader io.Reader,
 	if err != nil {
 		return "", fmt.Errorf("put object: %w", err)
 	}
-	base := c.publicBase
-	if base == "" {
-		base = c.endpoint
+	return fmt.Sprintf("%s/%s/%s", c.urlBase(), c.bucket, key), nil
+}
+
+// urlBase is the start of every object URL PutObject returns.
+func (c *Client) urlBase() string {
+	if c.publicBase != "" {
+		return c.publicBase
 	}
-	return fmt.Sprintf("%s/%s/%s", base, c.bucket, key), nil
+	return c.endpoint
+}
+
+// DeleteObject removes the object with this key from the bucket.
+// Deleting a key that does not exist is not an error.
+func (c *Client) DeleteObject(ctx context.Context, key string) error {
+	if err := c.mc.RemoveObject(ctx, c.bucket, key, minio.RemoveObjectOptions{}); err != nil {
+		return fmt.Errorf("remove object: %w", err)
+	}
+	return nil
+}
+
+// KeyForURL returns the object key of a URL that PutObject made, under
+// prefix (e.g. "avatars"). ok is false for any other URL, such as a
+// Google or Facebook profile photo.
+func (c *Client) KeyForURL(rawURL, prefix string) (key string, ok bool) {
+	return KeyFromURL(c.urlBase(), c.bucket, prefix, rawURL)
+}
+
+// KeyFromURL undoes PutObject's "<base>/<bucket>/<key>" URL. It only accepts
+// keys under prefix with no path tricks, so it never names another object.
+func KeyFromURL(base, bucket, prefix, rawURL string) (string, bool) {
+	base = strings.TrimRight(base, "/")
+	if base == "" || bucket == "" {
+		return "", false
+	}
+	key, found := strings.CutPrefix(rawURL, base+"/"+bucket+"/")
+	if !found {
+		return "", false
+	}
+	prefix = strings.Trim(prefix, "/") + "/"
+	if !strings.HasPrefix(key, prefix) || len(key) == len(prefix) ||
+		strings.ContainsAny(key, "?#\\") || strings.Contains(key, "..") || strings.Contains(key, "//") {
+		return "", false
+	}
+	return key, true
 }
 
 func extensionFromContentType(ct string) string {

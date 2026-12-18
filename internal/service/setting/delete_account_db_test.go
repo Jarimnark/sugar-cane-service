@@ -38,7 +38,7 @@ func TestDeleteAccount_DB(t *testing.T) {
 	users, oauths, sessions := userrepo.New(q), oauthrepo.New(q), sessionrepo.New(q)
 	feedback := feedbackrepo.New(q)
 	accounts := usersvc.New(users, sessions, oauths, pool)
-	settings := settingsvc.New(users, gamerepo.New(q), oauths, sessions, feedback, pool)
+	settings := settingsvc.New(users, gamerepo.New(q), oauths, sessions, feedback, nil, pool)
 
 	// Sign up with Google, set a photo and bio, send feedback.
 	pid := fmt.Sprintf("g-%d", time.Now().UnixNano())
