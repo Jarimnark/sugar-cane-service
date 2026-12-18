@@ -64,6 +64,7 @@ type Querier interface {
 	IncrementVisitCount(ctx context.Context, id pgtype.UUID) error
 	InsertComment(ctx context.Context, arg InsertCommentParams) (GameComment, error)
 	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int64, error)
+	InsertFeedback(ctx context.Context, arg InsertFeedbackParams) (pgtype.UUID, error)
 	InsertGameGenres(ctx context.Context, arg InsertGameGenresParams) error
 	InsertGameLike(ctx context.Context, arg InsertGameLikeParams) (int64, error)
 	InsertGamePlatforms(ctx context.Context, arg InsertGamePlatformsParams) error
@@ -71,6 +72,8 @@ type Querier interface {
 	InsertSavedGame(ctx context.Context, arg InsertSavedGameParams) error
 	ListCommentsForGameNewest(ctx context.Context, arg ListCommentsForGameNewestParams) ([]ListCommentsForGameNewestRow, error)
 	ListCommentsForGameTop(ctx context.Context, arg ListCommentsForGameTopParams) ([]ListCommentsForGameTopRow, error)
+	// Newest first. An empty kind lists every kind.
+	ListFeedback(ctx context.Context, arg ListFeedbackParams) ([]ListFeedbackRow, error)
 	// My games: newest edit first.
 	ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error)
 	// Within one filter the values are OR'd; different filters are AND'ed.

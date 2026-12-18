@@ -10,6 +10,7 @@ import (
 	authhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/auth"
 	commenthandler "github.com/Jarimnark/sugar-cane-service/internal/handler/comment"
 	devhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/dev"
+	feedbackhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/feedback"
 	gamehandler "github.com/Jarimnark/sugar-cane-service/internal/handler/game"
 	listhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/list"
 	settinghandler "github.com/Jarimnark/sugar-cane-service/internal/handler/setting"
@@ -24,6 +25,7 @@ func NewRouter(
 	list *listhandler.Handler,
 	dev *devhandler.Handler,
 	comments *commenthandler.Handler,
+	feedback *feedbackhandler.Handler,
 	sessions sessionrepo.Repository,
 	mcp http.Handler, // nil = MCP endpoint disabled
 ) chi.Router {
@@ -42,19 +44,23 @@ func NewRouter(
 	}
 
 	// Soft limits on writes (D32: guests can post comments, so spam is capped
-	// by volume, never by content). Posting comments gets a tighter budget.
+	// by volume, never by content). Posting comments gets a tighter budget,
+	// and so does the public feedback form (its own bucket).
 	writes := appmw.NewRateLimiter(60, 20)
 	commentPosts := appmw.NewRateLimiter(6, 3)
+	feedbackPosts := appmw.NewRateLimiter(6, 3)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(writes.Limit(appmw.IsWrite))
 		r.Use(commentPosts.Limit(isCommentPost))
+		r.Use(feedbackPosts.Limit(isFeedbackPost))
 		r.Group(func(r chi.Router) {
 			r.Use(appmw.OptionalAuth(sessions))
 			auth.MountPublic(r)
 			games.MountPublic(r)
 			comments.MountPublic(r)
 			comments.MountAuthed(r)
+			feedback.MountPublic(r)
 		})
 
 		r.Group(func(r chi.Router) {
@@ -71,4 +77,8 @@ func NewRouter(
 
 func isCommentPost(r *http.Request) bool {
 	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments")
+}
+
+func isFeedbackPost(r *http.Request) bool {
+	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/feedback")
 }

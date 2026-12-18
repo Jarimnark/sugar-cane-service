@@ -15,10 +15,12 @@ import (
 	authhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/auth"
 	commenthandler "github.com/Jarimnark/sugar-cane-service/internal/handler/comment"
 	devhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/dev"
+	feedbackhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/feedback"
 	gamehandler "github.com/Jarimnark/sugar-cane-service/internal/handler/game"
 	listhandler "github.com/Jarimnark/sugar-cane-service/internal/handler/list"
 	settinghandler "github.com/Jarimnark/sugar-cane-service/internal/handler/setting"
 	commentrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/comment"
+	feedbackrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/feedback"
 	gamerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/game"
 	likerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/like"
 	oauthrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/oauth"
@@ -28,6 +30,7 @@ import (
 	authsvc "github.com/Jarimnark/sugar-cane-service/internal/service/auth"
 	commentsvc "github.com/Jarimnark/sugar-cane-service/internal/service/comment"
 	devsvc "github.com/Jarimnark/sugar-cane-service/internal/service/dev"
+	feedbacksvc "github.com/Jarimnark/sugar-cane-service/internal/service/feedback"
 	gamesvc "github.com/Jarimnark/sugar-cane-service/internal/service/game"
 	listsvc "github.com/Jarimnark/sugar-cane-service/internal/service/list"
 	settingsvc "github.com/Jarimnark/sugar-cane-service/internal/service/setting"
@@ -89,6 +92,7 @@ func main() {
 	likes := likerepo.New(q)
 	saved := savedgamerepo.New(q)
 	comments := commentrepo.New(q)
+	feedbacks := feedbackrepo.New(q)
 
 	userService := usersvc.New(users, sessions, oauths, pool)
 	gameService := gamesvc.New(games, sessions, q)
@@ -97,8 +101,9 @@ func main() {
 	listService := listsvc.New(likes, saved, pool)
 	devService := devsvc.New(games, users)
 	commentService := commentsvc.New(comments, pool)
+	feedbackService := feedbacksvc.New(feedbacks)
 
-	mcpHandler, err := newMCPHandler(cfg, devService, gameService, storageClient)
+	mcpHandler, err := newMCPHandler(cfg, devService, gameService, feedbackService, storageClient)
 	if err != nil {
 		slog.Error("mcp", "error", err)
 		os.Exit(1)
@@ -114,6 +119,7 @@ func main() {
 		listhandler.New(listService),
 		devhandler.New(devService, storageClient),
 		commenthandler.New(commentService),
+		feedbackhandler.New(feedbackService),
 		sessions,
 		mcpHandler,
 	)

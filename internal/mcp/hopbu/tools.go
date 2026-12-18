@@ -46,16 +46,23 @@ type Deps struct {
 	Media    Media
 	Fetcher  Fetcher
 	Validate func(any) error
+	// Feedback enables the read-only list_feedback tool when non-nil.
+	Feedback Feedback
 }
 
 // Instructions is sent to the client on initialize.
 const Instructions = `Hopbu is a shelf of web games. These tools manage games owned by the Hopbu account this server is configured for.
 Typical flow for adding a game: upload_image_from_url for the 16:9 banner (and any screenshots), then save_game with the returned URLs. Leave publish=false to save a draft the owner can review; publish=true needs banner, play_style, at least one link, a genre and a platform.
 Genres and platforms can be given by name (e.g. "MMORPG", "Web game"); call list_options to see the valid values.
-To edit, call save_game with the game's id and only the fields to change.`
+To edit, call save_game with the game's id and only the fields to change.
+list_feedback reads (never changes) what visitors sent through the site's feedback form.`
 
 // Tools returns the MCP tools.
 func Tools(d Deps) []mcp.Tool {
+	return append(baseTools(d), feedbackTools(d.Feedback)...)
+}
+
+func baseTools(d Deps) []mcp.Tool {
 	return []mcp.Tool{
 		{
 			Name:        "list_options",

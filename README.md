@@ -154,7 +154,8 @@ appends them to `.env` only when both are set.
 Tools: `list_options`, `list_my_games`, `get_my_game`, `save_game`
 (create, or update only the fields sent; draft unless `publish: true`;
 genres/platforms by name), `upload_image_from_url` (server downloads a
-JPEG/PNG/WebP up to 2 MB and stores it; refuses private/internal addresses).
+JPEG/PNG/WebP up to 2 MB and stores it; refuses private/internal addresses),
+`list_feedback` (read-only: feedback-form entries, newest first).
 
 Connect from Claude Code:
 
