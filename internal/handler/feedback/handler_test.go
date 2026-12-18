@@ -30,6 +30,8 @@ func (f *fakeRepo) List(context.Context, string, int32) ([]sqlcgen.ListFeedbackR
 	return nil, nil
 }
 
+func (f *fakeRepo) DetachUser(context.Context, pgtype.UUID) error { return nil }
+
 // fakeSessions knows one session, "good".
 type fakeSessions struct{ sessionrepo.Repository }
 

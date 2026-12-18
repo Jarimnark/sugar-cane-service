@@ -15,5 +15,7 @@ type Repository interface {
 	UpdateProfile(ctx context.Context, params sqlcgen.UpdateUserProfileParams) (sqlcgen.User, error)
 	UpdatePhoto(ctx context.Context, params sqlcgen.UpdateUserPhotoParams) (sqlcgen.User, error)
 	VerifyEmail(ctx context.Context, id pgtype.UUID) error
-	SoftDelete(ctx context.Context, id pgtype.UUID) error
+	// Anonymize soft-deletes the user and replaces their personal data
+	// (email, name, bio, photo, password) with placeholders.
+	Anonymize(ctx context.Context, id pgtype.UUID, displayName string) error
 }

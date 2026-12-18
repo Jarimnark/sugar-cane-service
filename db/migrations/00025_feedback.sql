@@ -16,7 +16,8 @@ CREATE TABLE feedback (
 
 CREATE INDEX idx_feedback_created_at ON feedback (created_at DESC);
 
-GRANT SELECT, INSERT ON feedback TO app;
+-- UPDATE: account deletion clears user_id.
+GRANT SELECT, INSERT, UPDATE ON feedback TO app;
 
 -- +goose StatementEnd
 

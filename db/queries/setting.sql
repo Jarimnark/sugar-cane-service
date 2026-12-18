@@ -1,8 +1,23 @@
 -- name: DeleteOAuthAccountByUserAndProvider :exec
 DELETE FROM oauth_accounts WHERE user_id = $1 AND provider = $2;
 
--- name: SoftDeleteUser :exec
-UPDATE users SET deleted_at = NOW() WHERE id = $1;
+-- name: AnonymizeUser :exec
+-- Account deletion (PDPA): soft-deletes the row and wipes personal data.
+-- The email becomes a unique placeholder so the UNIQUE constraint holds and
+-- the real address is free for a brand-new account.
+UPDATE users
+SET email          = 'deleted+' || id::text || '@invalid',
+    display_name   = sqlc.arg(display_name)::text,
+    password_hash  = NULL,
+    bio            = NULL,
+    photo_url      = NULL,
+    email_verified = FALSE,
+    deleted_at     = NOW(),
+    updated_at     = NOW()
+WHERE id = sqlc.arg(id);
+
+-- name: DeleteOAuthAccountsByUser :exec
+DELETE FROM oauth_accounts WHERE user_id = $1;
 
 -- name: ListOAuthAccountsByUser :many
 SELECT * FROM oauth_accounts WHERE user_id = $1 ORDER BY created_at;

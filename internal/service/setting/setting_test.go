@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
+	feedbackrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/feedback"
 	gamerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/game"
 	oauthrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/oauth"
 	sessionrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/session"
@@ -26,7 +28,7 @@ import (
 // fakeUserRepo implements userrepo.Repository.
 type fakeUserRepo struct {
 	updateProfileFn func(ctx context.Context, params sqlcgen.UpdateUserProfileParams) (sqlcgen.User, error)
-	softDeleteFn    func(ctx context.Context, id pgtype.UUID) error
+	anonymizeFn     func(ctx context.Context, id pgtype.UUID, displayName string) error
 }
 
 func (f *fakeUserRepo) Create(_ context.Context, _ sqlcgen.CreateUserParams) (sqlcgen.User, error) {
@@ -47,8 +49,8 @@ func (f *fakeUserRepo) UpdatePhoto(_ context.Context, _ sqlcgen.UpdateUserPhotoP
 func (f *fakeUserRepo) VerifyEmail(_ context.Context, _ pgtype.UUID) error {
 	panic("not needed in setting tests")
 }
-func (f *fakeUserRepo) SoftDelete(ctx context.Context, id pgtype.UUID) error {
-	return f.softDeleteFn(ctx, id)
+func (f *fakeUserRepo) Anonymize(ctx context.Context, id pgtype.UUID, displayName string) error {
+	return f.anonymizeFn(ctx, id, displayName)
 }
 
 var _ userrepo.Repository = (*fakeUserRepo)(nil)
@@ -56,7 +58,12 @@ var _ userrepo.Repository = (*fakeUserRepo)(nil)
 // fakeOAuthRepo implements oauthrepo.Repository.
 type fakeOAuthRepo struct {
 	deleteByUserAndProviderFn func(ctx context.Context, userID pgtype.UUID, provider string) error
+	deleteAllForUserFn        func(ctx context.Context, userID pgtype.UUID) error
 	linked                    []string
+}
+
+func (f *fakeOAuthRepo) DeleteAllForUser(ctx context.Context, userID pgtype.UUID) error {
+	return f.deleteAllForUserFn(ctx, userID)
 }
 
 func (f *fakeOAuthRepo) GetByProvider(_ context.Context, _, _ string) (sqlcgen.OauthAccount, error) {
@@ -106,6 +113,23 @@ func (f *fakeSessionRepo) DeleteAllForUserExcept(_ context.Context, _ pgtype.UUI
 }
 
 var _ sessionrepo.Repository = (*fakeSessionRepo)(nil)
+
+// fakeFeedbackRepo implements feedbackrepo.Repository.
+type fakeFeedbackRepo struct {
+	detachUserFn func(ctx context.Context, userID pgtype.UUID) error
+}
+
+func (f *fakeFeedbackRepo) Insert(context.Context, sqlcgen.InsertFeedbackParams) (pgtype.UUID, error) {
+	panic("not needed in setting tests")
+}
+func (f *fakeFeedbackRepo) List(context.Context, string, int32) ([]sqlcgen.ListFeedbackRow, error) {
+	panic("not needed in setting tests")
+}
+func (f *fakeFeedbackRepo) DetachUser(ctx context.Context, userID pgtype.UUID) error {
+	return f.detachUserFn(ctx, userID)
+}
+
+var _ feedbackrepo.Repository = (*fakeFeedbackRepo)(nil)
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -195,7 +219,7 @@ var _ gamerepo.Repository = stubGameRepo{}
 // newSvc builds a setting service with the provided fakes and nil pool.
 // Tests that exercise DeleteAccount must provide their own pool — see TestDeleteAccount.
 func newSvc(users userrepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository) settingsvc.Service {
-	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, nil)
+	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, &fakeFeedbackRepo{}, nil)
 }
 
 // ---------------------------------------------------------------------------
@@ -365,3 +389,51 @@ func TestRemoveConnection_RefusesLastProvider(t *testing.T) {
 }
 
 func (stubGameRepo) UnpublishAllForOwner(context.Context, pgtype.UUID) error { return nil }
+
+// deleteAccountFakes records which DeleteAccount steps ran, in order.
+func deleteAccountFakes(t *testing.T, failAt string) (settingsvc.Service, *[]string) {
+	t.Helper()
+	uid := testUserID()
+	var steps []string
+	step := func(name string, got pgtype.UUID) error {
+		if got != uid {
+			t.Errorf("%s: user = %v, want %v", name, got, uid)
+		}
+		steps = append(steps, name)
+		if name == failAt {
+			return errors.New(name + " failed")
+		}
+		return nil
+	}
+	users := &fakeUserRepo{anonymizeFn: func(_ context.Context, id pgtype.UUID, name string) error {
+		if name != "บัญชีที่ลบแล้ว" {
+			t.Errorf("anonymized display name = %q", name)
+		}
+		return step("anonymize", id)
+	}}
+	oauths := &fakeOAuthRepo{deleteAllForUserFn: func(_ context.Context, id pgtype.UUID) error { return step("oauth", id) }}
+	sessions := &fakeSessionRepo{deleteAllForUserFn: func(_ context.Context, id pgtype.UUID) error { return step("sessions", id) }}
+	feedback := &fakeFeedbackRepo{detachUserFn: func(_ context.Context, id pgtype.UUID) error { return step("feedback", id) }}
+	return settingsvc.New(users, stubGameRepo{}, oauths, sessions, feedback, nil), &steps
+}
+
+func TestDeleteAccount_RemovesPersonalData(t *testing.T) {
+	svc, steps := deleteAccountFakes(t, "")
+	if err := settingsvc.DeleteAccountSteps(svc, context.Background(), testUserID()); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(*steps); got != "[sessions oauth feedback anonymize]" {
+		t.Errorf("steps = %s", got)
+	}
+}
+
+func TestDeleteAccount_StopsAtFirstError(t *testing.T) {
+	svc, steps := deleteAccountFakes(t, "oauth")
+	err := settingsvc.DeleteAccountSteps(svc, context.Background(), testUserID())
+	if err == nil || !strings.Contains(err.Error(), "delete oauth accounts") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := fmt.Sprint(*steps); got != "[sessions oauth]" {
+		t.Errorf("steps after failure = %s (nothing may run after a failed step)", got)
+	}
+}

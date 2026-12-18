@@ -35,6 +35,8 @@ func (m *mockFeedbackRepo) Insert(_ context.Context, arg sqlcgen.InsertFeedbackP
 	return testFeedbackID, nil
 }
 
+func (m *mockFeedbackRepo) DetachUser(context.Context, pgtype.UUID) error { return nil }
+
 func (m *mockFeedbackRepo) List(_ context.Context, kind string, limit int32) ([]sqlcgen.ListFeedbackRow, error) {
 	m.listKind, m.listLimit = kind, limit
 	return m.rows, nil

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Jarimnark/sugar-cane-service/internal/dbutil"
 	"github.com/Jarimnark/sugar-cane-service/internal/domain"
+	feedbackrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/feedback"
 	gamerepo "github.com/Jarimnark/sugar-cane-service/internal/repository/game"
 	oauthrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/oauth"
 	sessionrepo "github.com/Jarimnark/sugar-cane-service/internal/repository/session"
@@ -17,17 +18,22 @@ import (
 	userdto "github.com/Jarimnark/sugar-cane-service/pkg/dto/user"
 )
 
+// DeletedDisplayName replaces the name of a deleted account. Its games and
+// comments stay, so this is what they show as the author.
+const DeletedDisplayName = "บัญชีที่ลบแล้ว"
+
 type svc struct {
 	users    userrepo.Repository
 	games    gamerepo.Repository
 	oauths   oauthrepo.Repository
 	sessions sessionrepo.Repository
+	feedback feedbackrepo.Repository
 	pool     *pgxpool.Pool
 }
 
 // New constructs the setting service with all required dependencies.
-func New(users userrepo.Repository, games gamerepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository, pool *pgxpool.Pool) Service {
-	return &svc{users: users, games: games, oauths: oauths, sessions: sessions, pool: pool}
+func New(users userrepo.Repository, games gamerepo.Repository, oauths oauthrepo.Repository, sessions sessionrepo.Repository, feedback feedbackrepo.Repository, pool *pgxpool.Pool) Service {
+	return &svc{users: users, games: games, oauths: oauths, sessions: sessions, feedback: feedback, pool: pool}
 }
 
 func (s *svc) CreateProfile(ctx context.Context, userID pgtype.UUID, req userdto.UpdateProfileRequest) (*userdto.UserResponse, error) {
@@ -88,22 +94,40 @@ func (s *svc) DeleteAccount(ctx context.Context, userID pgtype.UUID) error {
 	}
 	defer tx.Rollback(ctx)
 
-	txCtx := dbutil.WithTx(ctx, tx)
-
-	if err := s.sessions.DeleteAllForUser(txCtx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: delete sessions: %w", err)
-	}
-
-	if err := s.games.UnpublishAllForOwner(txCtx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: unpublish games: %w", err)
-	}
-
-	if err := s.users.SoftDelete(txCtx, userID); err != nil {
-		return fmt.Errorf("DeleteAccount: soft delete user: %w", err)
+	if err := s.deleteAccount(dbutil.WithTx(ctx, tx), userID); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("DeleteAccount: commit: %w", err)
+	}
+	return nil
+}
+
+// deleteAccount does the work of DeleteAccount; ctx carries the transaction.
+// Games and comments are kept (games go back to draft); everything that
+// identifies the person is removed (PDPA, Facebook data deletion).
+func (s *svc) deleteAccount(ctx context.Context, userID pgtype.UUID) error {
+	if err := s.sessions.DeleteAllForUser(ctx, userID); err != nil {
+		return fmt.Errorf("DeleteAccount: delete sessions: %w", err)
+	}
+
+	if err := s.games.UnpublishAllForOwner(ctx, userID); err != nil {
+		return fmt.Errorf("DeleteAccount: unpublish games: %w", err)
+	}
+
+	// Without the provider links, signing in again with the same Google /
+	// Facebook / Discord account creates a fresh Hopbu account.
+	if err := s.oauths.DeleteAllForUser(ctx, userID); err != nil {
+		return fmt.Errorf("DeleteAccount: delete oauth accounts: %w", err)
+	}
+
+	if err := s.feedback.DetachUser(ctx, userID); err != nil {
+		return fmt.Errorf("DeleteAccount: detach feedback: %w", err)
+	}
+
+	if err := s.users.Anonymize(ctx, userID, DeletedDisplayName); err != nil {
+		return fmt.Errorf("DeleteAccount: anonymize user: %w", err)
 	}
 	return nil
 }

@@ -49,3 +49,7 @@ func (r *repo) DeleteByUserAndProvider(ctx context.Context, userID pgtype.UUID, 
 func (r *repo) ListByUser(ctx context.Context, userID pgtype.UUID) ([]sqlcgen.OauthAccount, error) {
 	return r.queries(ctx).ListOAuthAccountsByUser(ctx, userID)
 }
+
+func (r *repo) DeleteAllForUser(ctx context.Context, userID pgtype.UUID) error {
+	return r.queries(ctx).DeleteOAuthAccountsByUser(ctx, userID)
+}

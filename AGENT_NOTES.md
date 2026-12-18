@@ -67,7 +67,7 @@ goose -dir db/migrations postgres "$DATABASE_URL" up
 
 ## New sqlcgen queries (from setting.sql)
 - `DeleteOAuthAccountByUserAndProvider` — params struct: `DeleteOAuthAccountByUserAndProviderParams{UserID, Provider}`
-- `SoftDeleteUser` — takes `pgtype.UUID` directly
+- `AnonymizeUser` (was `SoftDeleteUser`) — soft-deletes and wipes personal data; `DeleteOAuthAccountsByUser` — used by DeleteAccount
 
 ## Soft-delete visibility
 `GetUserByID` and `GetUserByEmail` in `users.sql` now filter `AND deleted_at IS NULL`,

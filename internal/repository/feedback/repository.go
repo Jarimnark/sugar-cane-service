@@ -11,4 +11,5 @@ import (
 type Repository interface {
 	Insert(ctx context.Context, arg sqlcgen.InsertFeedbackParams) (pgtype.UUID, error)
 	List(ctx context.Context, kind string, limit int32) ([]sqlcgen.ListFeedbackRow, error)
+	DetachUser(ctx context.Context, userID pgtype.UUID) error
 }

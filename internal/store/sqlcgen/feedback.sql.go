@@ -11,6 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const detachFeedbackFromUser = `-- name: DetachFeedbackFromUser :exec
+UPDATE feedback SET user_id = NULL WHERE user_id = $1
+`
+
+// Account deletion: keep the feedback but forget who sent it.
+func (q *Queries) DetachFeedbackFromUser(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, detachFeedbackFromUser, userID)
+	return err
+}
+
 const insertFeedback = `-- name: InsertFeedback :one
 INSERT INTO feedback (kind, message, contact, page, user_id)
 VALUES ($1, $2, $3, $4, $5)

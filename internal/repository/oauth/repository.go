@@ -13,4 +13,5 @@ type Repository interface {
 	Create(ctx context.Context, userID pgtype.UUID, provider, providerID string) (sqlcgen.OauthAccount, error)
 	DeleteByUserAndProvider(ctx context.Context, userID pgtype.UUID, provider string) error
 	ListByUser(ctx context.Context, userID pgtype.UUID) ([]sqlcgen.OauthAccount, error)
+	DeleteAllForUser(ctx context.Context, userID pgtype.UUID) error
 }

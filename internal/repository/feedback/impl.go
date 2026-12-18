@@ -31,3 +31,7 @@ func (r *repo) Insert(ctx context.Context, arg sqlcgen.InsertFeedbackParams) (pg
 func (r *repo) List(ctx context.Context, kind string, limit int32) ([]sqlcgen.ListFeedbackRow, error) {
 	return r.queries(ctx).ListFeedback(ctx, sqlcgen.ListFeedbackParams{Kind: kind, RowLimit: limit})
 }
+
+func (r *repo) DetachUser(ctx context.Context, userID pgtype.UUID) error {
+	return r.queries(ctx).DetachFeedbackFromUser(ctx, userID)
+}

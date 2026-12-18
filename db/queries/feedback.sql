@@ -10,3 +10,7 @@ FROM feedback
 WHERE sqlc.arg(kind)::text = '' OR kind = sqlc.arg(kind)::text
 ORDER BY created_at DESC
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: DetachFeedbackFromUser :exec
+-- Account deletion: keep the feedback but forget who sent it.
+UPDATE feedback SET user_id = NULL WHERE user_id = $1;
