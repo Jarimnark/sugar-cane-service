@@ -87,7 +87,7 @@ func main() {
 	devService := devsvc.New(games, users)
 	commentService := commentsvc.New(comments, pool)
 
-	mcpHandler, err := newMCPHandler(cfg, devService, gameService, storageClient, pool, q)
+	mcpHandler, err := newMCPHandler(cfg, devService, gameService, storageClient)
 	if err != nil {
 		slog.Error("mcp", "error", err)
 		os.Exit(1)
