@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jarimnark/sugar-cane-service/internal/config"
 	"github.com/Jarimnark/sugar-cane-service/internal/mcp"
@@ -15,7 +14,6 @@ import (
 	devsvc "github.com/Jarimnark/sugar-cane-service/internal/service/dev"
 	gamesvc "github.com/Jarimnark/sugar-cane-service/internal/service/game"
 	"github.com/Jarimnark/sugar-cane-service/internal/storage"
-	"github.com/Jarimnark/sugar-cane-service/internal/store/sqlcgen"
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
 )
 
@@ -44,7 +42,7 @@ func (m mcpGames) Save(ctx context.Context, req gamedto.CreateOrUpdateGameReques
 }
 
 // newMCPHandler returns the /mcp handler, or nil when MCP_TOKEN is not set.
-func newMCPHandler(cfg *config.Config, dev devsvc.Service, games gamesvc.Service, store *storage.Client, pool *pgxpool.Pool, q *sqlcgen.Queries) (http.Handler, error) {
+func newMCPHandler(cfg *config.Config, dev devsvc.Service, games gamesvc.Service, store *storage.Client) (http.Handler, error) {
 	if cfg.MCPToken == "" {
 		return nil, nil
 	}
@@ -58,7 +56,6 @@ func newMCPHandler(cfg *config.Config, dev devsvc.Service, games gamesvc.Service
 		Games:    mcpGames{dev: dev, games: games, userID: userID},
 		Fetcher:  hopbu.NewImageFetcher(),
 		Validate: validator.New().Struct,
-		Sampler:  mcpSampler{pool: pool, q: q}, // TEMPORARY: sample_* tools
 	}
 	// Assign only when non-nil so a missing client stays a nil interface.
 	if store != nil {
