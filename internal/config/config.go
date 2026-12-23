@@ -105,3 +105,19 @@ func require(key string) (string, error) {
 	}
 	return "", fmt.Errorf("required env var %s is not set", key)
 }
+
+// OAuthProviders lists the login providers with both credentials set, in the order the
+// login page shows them, so the web never offers a button that would fail.
+func (c *Config) OAuthProviders() []string {
+	out := []string{}
+	if c.GoogleClientID != "" && c.GoogleClientSecret != "" {
+		out = append(out, "google")
+	}
+	if c.FacebookAppID != "" && c.FacebookAppSecret != "" {
+		out = append(out, "facebook")
+	}
+	if c.DiscordClientID != "" && c.DiscordClientSecret != "" {
+		out = append(out, "discord")
+	}
+	return out
+}
