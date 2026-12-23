@@ -11,6 +11,10 @@ import (
 )
 
 type Querier interface {
+	// Account deletion (PDPA): soft-deletes the row and wipes personal data.
+	// The email becomes a unique placeholder so the UNIQUE constraint holds and
+	// the real address is free for a brand-new account.
+	AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) error
 	CountCommentsForGame(ctx context.Context, gameID pgtype.UUID) (int64, error)
 	CountGamesByGenre(ctx context.Context) ([]CountGamesByGenreRow, error)
 	CountGamesByPlatform(ctx context.Context) ([]CountGamesByPlatformRow, error)
@@ -30,10 +34,13 @@ type Querier interface {
 	DeleteGamePlatforms(ctx context.Context, gameID pgtype.UUID) error
 	DeleteGamePlayStyles(ctx context.Context, gameID pgtype.UUID) error
 	DeleteOAuthAccountByUserAndProvider(ctx context.Context, arg DeleteOAuthAccountByUserAndProviderParams) error
+	DeleteOAuthAccountsByUser(ctx context.Context, userID pgtype.UUID) error
 	DeleteSavedGame(ctx context.Context, arg DeleteSavedGameParams) error
 	DeleteSession(ctx context.Context, id string) error
 	DeleteUserSessions(ctx context.Context, userID pgtype.UUID) error
 	DeleteUserSessionsExcept(ctx context.Context, arg DeleteUserSessionsExceptParams) error
+	// Account deletion: keep the feedback but forget who sent it.
+	DetachFeedbackFromUser(ctx context.Context, userID pgtype.UUID) error
 	GameExists(ctx context.Context, id pgtype.UUID) (bool, error)
 	GetCommentByID(ctx context.Context, id pgtype.UUID) (GameComment, error)
 	GetCommentWithAuthor(ctx context.Context, id pgtype.UUID) (GetCommentWithAuthorRow, error)
@@ -64,6 +71,7 @@ type Querier interface {
 	IncrementVisitCount(ctx context.Context, id pgtype.UUID) error
 	InsertComment(ctx context.Context, arg InsertCommentParams) (GameComment, error)
 	InsertCommentLike(ctx context.Context, arg InsertCommentLikeParams) (int64, error)
+	InsertFeedback(ctx context.Context, arg InsertFeedbackParams) (pgtype.UUID, error)
 	InsertGameGenres(ctx context.Context, arg InsertGameGenresParams) error
 	InsertGameLike(ctx context.Context, arg InsertGameLikeParams) (int64, error)
 	InsertGamePlatforms(ctx context.Context, arg InsertGamePlatformsParams) error
@@ -71,6 +79,8 @@ type Querier interface {
 	InsertSavedGame(ctx context.Context, arg InsertSavedGameParams) error
 	ListCommentsForGameNewest(ctx context.Context, arg ListCommentsForGameNewestParams) ([]ListCommentsForGameNewestRow, error)
 	ListCommentsForGameTop(ctx context.Context, arg ListCommentsForGameTopParams) ([]ListCommentsForGameTopRow, error)
+	// Newest first. An empty kind lists every kind.
+	ListFeedback(ctx context.Context, arg ListFeedbackParams) ([]ListFeedbackRow, error)
 	// My games: newest edit first.
 	ListGamesByOwner(ctx context.Context, ownerID pgtype.UUID) ([]Game, error)
 	// Within one filter the values are OR'd; different filters are AND'ed.
@@ -94,7 +104,6 @@ type Querier interface {
 	// Inserts the event unless the same viewer already recorded the same kind for
 	// this game in the last 30 minutes. Returns no rows when it was a duplicate.
 	RecordGameEvent(ctx context.Context, arg RecordGameEventParams) (int64, error)
-	SoftDeleteUser(ctx context.Context, id pgtype.UUID) error
 	// Header search: art, name, developer and first genre for up to 5 matches.
 	// words: the query split on spaces and LIKE-escaped; every word must match
 	// the name, developer, pitch or a tag. Games whose name has every word come first.

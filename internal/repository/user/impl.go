@@ -49,6 +49,6 @@ func (r *repo) VerifyEmail(ctx context.Context, id pgtype.UUID) error {
 	return r.queries(ctx).VerifyUserEmail(ctx, id)
 }
 
-func (r *repo) SoftDelete(ctx context.Context, id pgtype.UUID) error {
-	return r.queries(ctx).SoftDeleteUser(ctx, id)
+func (r *repo) Anonymize(ctx context.Context, id pgtype.UUID, displayName string) error {
+	return r.queries(ctx).AnonymizeUser(ctx, sqlcgen.AnonymizeUserParams{ID: id, DisplayName: displayName})
 }

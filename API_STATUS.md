@@ -7,8 +7,8 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 ## Conventions
 
 - **Errors:** every error body is `{"error": "<English message>", "code": "<snake_code>", "fields": ["json_name", ...]}`. `fields` appears on `invalid_field` (validation) and `publish_incomplete` (missing publish fields: banner, play_style, link, genre, platform). Default codes by status: bad_request, unauthorized, forbidden, not_found, conflict, too_large, rate_limited, internal.
-- **Rate limits:** all writes 60/min (burst 20) per session or IP; `POST …/comments` 6/min (burst 3). Over the limit → 429 `rate_limited` with `Retry-After`.
-- **Optional session:** public game, auth and comment routes read the session cookie when present.
+- **Rate limits:** all writes 60/min (burst 20) per session or IP; `POST …/comments` 6/min (burst 3); `POST /feedback` 6/min (burst 3, its own bucket). Over the limit → 429 `rate_limited` with `Retry-After`.
+- **Optional session:** public game, auth, comment and feedback routes read the session cookie when present.
 
 ---
 
@@ -34,7 +34,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | DELETE | /me/connection/:provider | done | Unlinks OAuth provider; 409 `last_provider` if it is the only one |
 | GET | /me/sessions | done | Count + list of active sessions; marks the current one |
 | DELETE | /me/sessions | done | Revokes all sessions except the one making the request |
-| DELETE | /me | done | Soft-delete: deleted_at stamp, all sessions purged, every published game set back to draft; clears the session cookie |
+| DELETE | /me | done | Removes personal data (PDPA / Facebook data deletion), in one tx: all sessions purged, every published game set back to draft, all oauth_accounts rows deleted, feedback.user_id cleared, and the users row anonymised (email → `deleted+<id>@invalid`, display_name → `บัญชีที่ลบแล้ว`, bio/photo_url/password_hash NULL, email_verified false, deleted_at set). Games and comments stay (comments show the anonymised name). Signing in again with the same provider creates a new account. After the commit, an avatar uploaded to our bucket (`avatars/…`) is deleted from storage; external photos (Google/Facebook/Discord) are ignored; a storage failure is logged and does not fail the request. Clears the session cookie |
 | POST | /me/avatar | done | Multipart `file` (jpeg/png/webp, max 5 MB) → sets `photo_url`; returns the user |
 
 ---
@@ -90,3 +90,21 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 | DELETE | /comment/:id | done | Authed, author-only (403 if not author); 204 |
 | PUT | /comment/:id/like | done | Authed; atomic INSERT comment_like + like_count++ in tx; 204 |
 | DELETE | /comment/:id/like | done | Authed; atomic DELETE comment_like + GREATEST(like_count-1,0) in tx; 204 |
+
+---
+
+## Feedback
+
+| Method | Path | Status | Notes |
+|--------|------|--------|-------|
+| POST | /feedback | done | Members and guests (OptionalAuth; the sender is the session user, never a body field). Body `{kind, message, contact?, page?}`. `kind` ∈ {`idea`, `listing`} else 400 `invalid_field` `fields:["kind"]`. `message` trimmed, 1–1000 characters (runes): empty → `required`, longer → `too_long`, `fields:["message"]`. `contact` trimmed, ≤200 → else `too_long` `fields:["contact"]`; required for `listing` (`required`, `fields:["contact"]`). `page` trimmed, kept only if it starts with `/` and is ≤300 characters, else stored as `''` (never an error). One error at a time, checked in that order. Rate-limited 6/min (burst 3). 201 `{id}` |
+
+---
+
+## MCP tools (`/api/mcp`, bearer `MCP_TOKEN`)
+
+| Tool | Status | Notes |
+|------|--------|-------|
+| list_options, list_my_games, get_my_game, save_game, upload_image_from_url | done | Games of the `MCP_USER_ID` account; see docs/mcp-claude-desktop.md |
+| list_feedback | done | Read-only. Args `kind?` (`idea`\|`listing`), `limit?` (default 50, max 200). Newest first: `id, kind, message, contact, page, from_member, created_at`; `from_member` says a logged-in user sent it, never who (no user id or email) |
+| sample_* | done | Temporary, test only; see docs/mcp-sample-tools.md |

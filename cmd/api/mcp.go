@@ -12,6 +12,7 @@ import (
 	"github.com/Jarimnark/sugar-cane-service/internal/mcp"
 	"github.com/Jarimnark/sugar-cane-service/internal/mcp/hopbu"
 	devsvc "github.com/Jarimnark/sugar-cane-service/internal/service/dev"
+	feedbacksvc "github.com/Jarimnark/sugar-cane-service/internal/service/feedback"
 	gamesvc "github.com/Jarimnark/sugar-cane-service/internal/service/game"
 	"github.com/Jarimnark/sugar-cane-service/internal/storage"
 	gamedto "github.com/Jarimnark/sugar-cane-service/pkg/dto/game"
@@ -42,7 +43,7 @@ func (m mcpGames) Save(ctx context.Context, req gamedto.CreateOrUpdateGameReques
 }
 
 // newMCPHandler returns the /mcp handler, or nil when MCP_TOKEN is not set.
-func newMCPHandler(cfg *config.Config, dev devsvc.Service, games gamesvc.Service, store *storage.Client) (http.Handler, error) {
+func newMCPHandler(cfg *config.Config, dev devsvc.Service, games gamesvc.Service, feedback feedbacksvc.Service, store *storage.Client) (http.Handler, error) {
 	if cfg.MCPToken == "" {
 		return nil, nil
 	}
@@ -56,6 +57,7 @@ func newMCPHandler(cfg *config.Config, dev devsvc.Service, games gamesvc.Service
 		Games:    mcpGames{dev: dev, games: games, userID: userID},
 		Fetcher:  hopbu.NewImageFetcher(),
 		Validate: validator.New().Struct,
+		Feedback: feedback,
 	}
 	// Assign only when non-nil so a missing client stays a nil interface.
 	if store != nil {

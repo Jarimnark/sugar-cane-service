@@ -11,6 +11,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anonymizeUser = `-- name: AnonymizeUser :exec
+UPDATE users
+SET email          = 'deleted+' || id::text || '@invalid',
+    display_name   = $1::text,
+    password_hash  = NULL,
+    bio            = NULL,
+    photo_url      = NULL,
+    email_verified = FALSE,
+    deleted_at     = NOW(),
+    updated_at     = NOW()
+WHERE id = $2
+`
+
+type AnonymizeUserParams struct {
+	DisplayName string      `json:"display_name"`
+	ID          pgtype.UUID `json:"id"`
+}
+
+// Account deletion (PDPA): soft-deletes the row and wipes personal data.
+// The email becomes a unique placeholder so the UNIQUE constraint holds and
+// the real address is free for a brand-new account.
+func (q *Queries) AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) error {
+	_, err := q.db.Exec(ctx, anonymizeUser, arg.DisplayName, arg.ID)
+	return err
+}
+
 const deleteOAuthAccountByUserAndProvider = `-- name: DeleteOAuthAccountByUserAndProvider :exec
 DELETE FROM oauth_accounts WHERE user_id = $1 AND provider = $2
 `
@@ -22,6 +48,15 @@ type DeleteOAuthAccountByUserAndProviderParams struct {
 
 func (q *Queries) DeleteOAuthAccountByUserAndProvider(ctx context.Context, arg DeleteOAuthAccountByUserAndProviderParams) error {
 	_, err := q.db.Exec(ctx, deleteOAuthAccountByUserAndProvider, arg.UserID, arg.Provider)
+	return err
+}
+
+const deleteOAuthAccountsByUser = `-- name: DeleteOAuthAccountsByUser :exec
+DELETE FROM oauth_accounts WHERE user_id = $1
+`
+
+func (q *Queries) DeleteOAuthAccountsByUser(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOAuthAccountsByUser, userID)
 	return err
 }
 
@@ -101,13 +136,4 @@ func (q *Queries) ListUserSessions(ctx context.Context, userID pgtype.UUID) ([]S
 		return nil, err
 	}
 	return items, nil
-}
-
-const softDeleteUser = `-- name: SoftDeleteUser :exec
-UPDATE users SET deleted_at = NOW() WHERE id = $1
-`
-
-func (q *Queries) SoftDeleteUser(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, softDeleteUser, id)
-	return err
 }

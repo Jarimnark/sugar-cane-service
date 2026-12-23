@@ -38,7 +38,7 @@ func (s *stubUserRepo) UpdatePhoto(context.Context, sqlcgen.UpdateUserPhotoParam
 	return sqlcgen.User{}, nil
 }
 func (s *stubUserRepo) VerifyEmail(context.Context, pgtype.UUID) error { return nil }
-func (s *stubUserRepo) SoftDelete(context.Context, pgtype.UUID) error  { return nil }
+func (s *stubUserRepo) Anonymize(context.Context, pgtype.UUID, string) error { return nil }
 
 // --- mock game repository ---
 

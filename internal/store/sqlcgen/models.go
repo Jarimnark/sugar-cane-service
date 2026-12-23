@@ -16,6 +16,16 @@ type CommentLike struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type Feedback struct {
+	ID        pgtype.UUID        `json:"id"`
+	Kind      string             `json:"kind"`
+	Message   string             `json:"message"`
+	Contact   string             `json:"contact"`
+	Page      string             `json:"page"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Game struct {
 	ID          pgtype.UUID        `json:"id"`
 	OwnerID     pgtype.UUID        `json:"owner_id"`
