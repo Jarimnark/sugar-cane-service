@@ -39,9 +39,9 @@ func Load() (*Config, error) {
 	if c.DatabaseURL, err = require("DATABASE_URL"); err != nil {
 		return nil, err
 	}
-	if c.CookieDomain, err = require("COOKIE_DOMAIN"); err != nil {
-		return nil, err
-	}
+	// Optional. Empty (recommended) = host-only cookie: the session is sent only to the
+	// host that set it, so a prod login never reaches staging.<domain> or media.<domain>.
+	c.CookieDomain = os.Getenv("COOKIE_DOMAIN")
 	if c.CORSOrigin, err = require("CORS_ORIGIN"); err != nil {
 		return nil, err
 	}
