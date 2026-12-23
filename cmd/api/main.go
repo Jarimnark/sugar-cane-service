@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -57,7 +58,17 @@ func main() {
 	}
 	slog.Info("database connected")
 
-	storageClient, err := storage.New(context.Background(), cfg)
+	// Retried for ~30s: the shared MinIO (Bitnami) restarts once right after it starts, and an
+	// app started in that gap would otherwise run with uploads disabled until its next restart.
+	var storageClient *storage.Client
+	for attempt := 1; ; attempt++ {
+		storageClient, err = storage.New(context.Background(), cfg)
+		if err == nil || attempt == 10 {
+			break
+		}
+		slog.Info("storage not ready, retrying", "attempt", attempt, "error", err)
+		time.Sleep(3 * time.Second)
+	}
 	if err != nil {
 		// Non-fatal: upload handlers null-check h.storage and return 503.
 		// Boot the rest of the app so the public site stays reachable even when
