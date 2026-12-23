@@ -16,6 +16,7 @@ Status values: `todo` · `inprogress` · `done` · `fix`
 
 | Method | Path | Status | Notes |
 |--------|------|--------|-------|
+| GET | /auth/providers | done | Public. `{"providers": [...]}`: the providers with both credentials set, in order google, facebook, discord. The web shows only these login buttons |
 | GET | /auth/:provider/start | done | Providers: google, facebook, discord. OAuth redirect; state cookie (MaxAge 300). `?next=/path` (same-site only) is where the browser lands after login. `?link=1` from a logged-in user connects the provider to that account (Settings → Connect) |
 | GET | /auth/:provider/callback | done | Validates state, sets session cookie, redirects to FrontendURL + next; new accounts go to `/first-time?next=…`; link flow goes to `/settings?connected=<provider>`. Errors redirect to `/login?error=<code>` (or `/settings?error=`): `invalid_state`, `oauth_cancelled`, `oauth_failed`, `email_required`, `provider_in_use` |
 | GET | /auth/me | done | Returns current user profile |

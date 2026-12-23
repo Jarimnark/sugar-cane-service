@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func setRequired(t *testing.T) {
 	t.Helper()
@@ -36,5 +39,24 @@ func TestLoadCookieDomainOptional(t *testing.T) {
 	}
 	if c.CookieDomain != "staging.example.test" {
 		t.Fatalf("CookieDomain = %q, want staging.example.test", c.CookieDomain)
+	}
+}
+
+func TestOAuthProviders(t *testing.T) {
+	cases := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"none", Config{}, ""},
+		{"google only", Config{GoogleClientID: "id", GoogleClientSecret: "s"}, "google"},
+		{"id without secret is off", Config{GoogleClientID: "id", DiscordClientID: "d", DiscordClientSecret: "s"}, "discord"},
+		{"all", Config{GoogleClientID: "g", GoogleClientSecret: "s", FacebookAppID: "f", FacebookAppSecret: "s", DiscordClientID: "d", DiscordClientSecret: "s"}, "google,facebook,discord"},
+	}
+	for _, tc := range cases {
+		got := strings.Join(tc.cfg.OAuthProviders(), ",")
+		if got != tc.want {
+			t.Errorf("%s: OAuthProviders() = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }

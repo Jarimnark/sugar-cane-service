@@ -16,6 +16,7 @@ import (
 )
 
 func (h *Handler) MountPublic(r chi.Router) {
+	r.Get("/auth/providers", h.Providers)
 	r.Get("/auth/{provider}/start", h.Start)
 	r.Get("/auth/{provider}/callback", h.Callback)
 }
@@ -30,6 +31,12 @@ const (
 	nextCookie  = "oauth_next"
 	linkCookie  = "oauth_link"
 )
+
+// Providers lists the login providers this server is configured for, so the web only shows
+// buttons that work.
+func (h *Handler) Providers(w http.ResponseWriter, r *http.Request) {
+	httputil.Respond(w, http.StatusOK, map[string][]string{"providers": h.cfg.OAuthProviders()})
+}
 
 // Start begins an OAuth flow. ?next=/path is where the browser lands after
 // login. ?link=1 from a logged-in user connects the provider to that account
