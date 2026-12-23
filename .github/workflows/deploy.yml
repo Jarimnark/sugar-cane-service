@@ -122,6 +122,8 @@ jobs:
         run: |
           set -e
           echo "$ENV_B64" | base64 -d > "$ENV_FILE"
+          # Names this stack on the shared edge network (staging-app, prod-web, ...).
+          printf '\nSTACK=%s\n' "$PROJECT_SUBDIR" >> "$ENV_FILE"
           if [ -n "$MCP_TOKEN" ] && [ -n "$MCP_USER_ID" ]; then
             printf '\nMCP_TOKEN=%s\nMCP_USER_ID=%s\n' "$MCP_TOKEN" "$MCP_USER_ID" >> "$ENV_FILE"
             echo "MCP endpoint: enabled"
@@ -139,13 +141,13 @@ jobs:
           source: ${{ env.ENV_FILE }}
           target: /opt/sugarcane/${{ env.PROJECT_SUBDIR }}/
 
-      - name: Upload compose + Caddyfile to droplet
+      - name: Upload compose file to droplet
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ steps.host.outputs.deploy_host }}
           username: ${{ secrets.DROPLET_USER }}
           key: ${{ secrets.DROPLET_SSH_KEY }}
-          source: "docker-compose.prod.yml,caddy/Caddyfile"
+          source: "docker-compose.prod.yml"
           target: /opt/sugarcane/${{ env.PROJECT_SUBDIR }}/
 
       - name: Clean local env tmpfile
@@ -166,6 +168,15 @@ jobs:
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
             COMPOSE="docker compose -f docker-compose.prod.yml $PROFILE_FLAG --env-file $ENV_FILE -p $PROJECT_NAME"
+
+            # Shared with Caddy + MinIO (iac repo, edge/). Whichever deploys first creates it.
+            docker network inspect hopbu-edge >/dev/null 2>&1 || docker network create hopbu-edge
+
+            # Own MinIO user for this stack instead of the root key in the GitHub secret
+            # (script from the iac edge stack; skipped until the edge stack is deployed).
+            if [ -f /opt/sugarcane/edge/stack-s3-user.sh ] && docker inspect hopbu-edge-minio-1 >/dev/null 2>&1; then
+              bash /opt/sugarcane/edge/stack-s3-user.sh "$PROJECT_SUBDIR"
+            fi
 
             $COMPOSE pull app
 
