@@ -1,0 +1,89 @@
+# One app stack (staging or prod). Run as its own compose project:
+#   docker compose -f docker-compose.prod.yml --env-file .env -p sugarcane-staging up -d
+#   docker compose -f docker-compose.prod.yml --env-file .env -p sugarcane-prod up -d
+# Caddy and MinIO are shared by both stacks and live in the iac repo (edge/). The app and
+# web join the external `hopbu-edge` network under per-stack names (STACK=staging|prod):
+# Caddy proxies to <stack>-app / <stack>-web, and the app reaches MinIO as `minio`.
+# No host ports: two stacks on one droplet cannot both bind them. Use `docker exec` for psql.
+# Memory limits default to the staging budget; prod sets larger ones in its .env.
+
+services:
+  app:
+    image: ghcr.io/${GITHUB_REPOSITORY}:${APP_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      S3_ENDPOINT:
+      S3_PUBLIC_BASE_URL:
+      S3_BUCKET:
+      S3_ACCESS_KEY:
+      S3_SECRET_KEY:
+      COOKIE_DOMAIN:
+      COOKIE_SECURE:
+      CORS_ORIGIN:
+      OAUTH_REDIRECT_BASE:
+      FRONTEND_URL:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
+      FACEBOOK_APP_ID:
+      FACEBOOK_APP_SECRET:
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    mem_limit: ${APP_MEM:-128m}
+    networks:
+      internal:
+      edge:
+        aliases: ["${STACK:?STACK must be staging or prod}-app"]
+
+  web:
+    image: ghcr.io/${WEB_IMAGE}:${WEB_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3000"
+      # `app` alone is ambiguous on the shared edge network (both stacks have one).
+      API_URL: http://${STACK}-app:8080
+      NODE_OPTIONS: --max-old-space-size=${WEB_HEAP_MB:-144}
+    expose:
+      - "3000"
+    mem_limit: ${WEB_MEM:-224m}
+    networks:
+      internal:
+      edge:
+        aliases: ["${STACK}-web"]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-64MB}"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: ${PG_MEM:-256m}
+    networks:
+      - internal
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+  edge:
+    external: true
+    name: hopbu-edge
